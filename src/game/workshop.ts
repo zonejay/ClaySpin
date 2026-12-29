@@ -472,7 +472,9 @@ export function useWorkshop() {
       caption.value = Math.round(roof - (c.opening ? 76 : 130))
     }
     window.addEventListener('keydown', keys)
-    window.addEventListener('pointerdown', unlock, true)
+    // Creating the audio device can block on a cold start. Commit the
+    // first gesture before opening it. Touch activation also starts on up.
+    window.addEventListener('pointerup', unlock)
     window.addEventListener('keydown', unlock, true)
   }
 
@@ -498,7 +500,7 @@ export function useWorkshop() {
   })
   onUnmounted(() => {
     window.removeEventListener('keydown', keys)
-    window.removeEventListener('pointerdown', unlock, true)
+    window.removeEventListener('pointerup', unlock)
     window.removeEventListener('keydown', unlock, true)
     sound.dispose()
     controls?.dispose()
