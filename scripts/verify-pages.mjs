@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { setTimeout as delay } from 'node:timers/promises'
-import { chromium } from '@playwright/test'
+import { chromium, devices } from '@playwright/test'
 
 const site = new URL(process.env.PAGES_URL || 'https://zonejay.github.io/ClaySpin/')
 const revision = process.env.EXPECTED_REVISION
@@ -26,31 +26,190 @@ if (revision) {
   assert.equal(current, revision, 'The expected revision is not live')
 }
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: ['--enable-unsafe-swiftshader'],
-})
-try {
-  const page = await browser.newPage({ viewport: { width: 1000, height: 650 } })
+// Measure frame callbacks and pointer event work in the actual page. No test
+// hooks or model calls: the same script runs against the public Pages site.
+function observeFrames() {
+  const samples = { frames: [], moves: [], presses: [] }
+  let previous = 0
+  function frame(now) {
+    if (previous && !document.hidden) samples.frames.push(now - previous)
+    previous = now
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+  for (const name of ['pointerdown', 'pointermove']) {
+    let start = 0
+    addEventListener(
+      name,
+      () => {
+        start = performance.now()
+      },
+      true,
+    )
+    addEventListener(name, (event) => {
+      if (event.buttons) samples[name === 'pointerdown' ? 'presses' : 'moves'].push(performance.now() - start)
+    })
+  }
+  window.takeSamples = () => {
+    const snapshot = Object.fromEntries(
+      Object.entries(samples).map(([key, values]) => [key, values.splice(0)]),
+    )
+    previous = 0
+    return snapshot
+  }
+}
+
+function percentile(values, fraction) {
+  const sorted = [...values].sort((a, b) => a - b)
+  return Number((sorted[Math.floor((sorted.length - 1) * fraction)] ?? 0).toFixed(1))
+}
+
+function report(name, measurements) {
+  const data = JSON.stringify(measurements)
+  console.log(name, data)
+  if (process.env.GITHUB_ACTIONS) console.log('::notice title=' + name + '::' + data)
+}
+
+async function play(browser, mobile) {
+  const name = mobile ? 'phone' : 'desktop'
+  const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }
+  const page = await browser.newPage({
+    ...(mobile ? devices['Pixel 7'] : {}),
+    viewport,
+    screen: viewport,
+    deviceScaleFactor: mobile ? 3 : 1,
+  })
+  const { width, height } = viewport
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('response', (response) => {
     if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
   })
+  await page.addInitScript(observeFrames)
+  const button = (text) => page.getByRole('button', { name: text, exact: true })
+  const click = (text) => (mobile ? button(text).tap() : button(text).click())
+  const layout = new Set()
+  const shot = async (step) => {
+    const problems = await page.evaluate(() => {
+      const bad = []
+      for (const button of document.querySelectorAll('button')) {
+        const r = button.getBoundingClientRect()
+        if (!r.width || !r.height) continue
+        const name = button.ariaLabel || button.textContent.trim()
+        if (r.x < -1 || r.y < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+          bad.push(name + ' clipped')
+        const center = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+        if (!button.contains(center)) bad.push(name + ' covered')
+        if (r.width < 43.9 || r.height < 43.9) bad.push(name + ' small')
+      }
+      return bad
+    })
+    for (const issue of problems) layout.add(step + ' ' + issue)
+
+    if (process.env.SHOTS_DIR)
+      await page.screenshot({ path: process.env.SHOTS_DIR + '/' + name + '-' + step + '.png', scale: 'css' })
+  }
+  const read = () => page.locator('output').textContent()
+  const sample = () => page.evaluate(() => window.takeSamples())
+  const session = await page.context().newCDPSession(page)
+  const touch = (type, x, y) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x === undefined ? [] : [{ x, y, id: 0 }],
+    })
+  const drags = []
+  async function drag(x, y, dx, dy) {
+    if (!mobile) await page.mouse.move(x, y)
+    await sample()
+    if (mobile) await touch('touchStart', x, y)
+    else await page.mouse.down()
+    for (let i = 1; i <= 10; i++) {
+      const px = x + (dx * i) / 10
+      const py = y + (dy * i) / 10
+      if (mobile) await touch('touchMove', px, py)
+      else await page.mouse.move(px, py)
+    }
+    drags.push(await sample())
+    if (mobile) await touch('touchEnd')
+    else await page.mouse.up()
+    await page.locator('.contact').waitFor({ state: 'hidden' })
+    await delay(850)
+  }
   const response = await page.goto(site.href, { waitUntil: 'networkidle' })
   assert.equal(response?.status(), 200)
   assert.match(await page.title(), /泥间/)
-  const trim = page.getByRole('button', { name: '修坯', exact: true })
+  const trim = button('修坯')
   await trim.waitFor()
   assert.ok(await trim.isDisabled())
-  await page.mouse.move(500, 264)
-  await page.mouse.down()
-  await page.mouse.move(500, 363, { steps: 5 })
-  await page.mouse.up()
+  await delay(1400)
+  await shot('initial')
+  await sample()
+  await delay(3000)
+  const idle = await sample()
+  // The first order has a 4.1 cm lump. Its guide marks the projected top.
+  const beacon = await page.locator('.beacon').boundingBox()
+  const top = beacon.y + beacon.height / 2
+  const scale = (height / 2 - top) / (2.05 * Math.cos(0.397))
+  await drag(width / 2, top, 0, 115)
   await page.locator('output').waitFor()
   assert.ok(await trim.isEnabled())
+  const opened = await read()
+  await drag(width / 2 + 3.8 * scale, height / 2 - 1.15 * scale, 0, -2.55 * scale)
+  const pulled = await read()
+  assert.ok(parseFloat(pulled.split(' ')[1]) > parseFloat(opened.split(' ')[1]) + 1.8, pulled)
+  await shot('pulled')
+  await click('撤销')
+  assert.equal(await read(), opened)
+  await click('重做')
+  assert.equal(await read(), pulled)
+  await delay(800)
+  await drag(width / 2 + 3.83 * scale, height / 2 - 3.35 * scale, 0.92 * scale, 0)
+  const flared = await read()
+  assert.notEqual(flared, pulled)
+  await delay(300)
+  assert.equal(await read(), flared)
+  await shot('rim')
+  const stats = await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')
+    const gl = canvas.getContext('webgl2')
+    const ext = gl.getExtension('WEBGL_debug_renderer_info')
+    const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''
+    return { software: /SwiftShader|llvmpipe/i.test(renderer), pixels: [canvas.width, canvas.height] }
+  })
+  const frames = drags.flatMap((d) => d.frames)
+  const moves = drags.flatMap((d) => d.moves)
+  const hz = (values) => Math.round((10000 * values.length) / values.reduce((acc, x) => acc + x, 0)) / 10
+  report('ClaySpin-' + name, {
+    ...stats,
+    idleHz: hz(idle.frames),
+    dragHz: hz(frames),
+    dragFrames: frames.length,
+    frameP95: percentile(frames, 0.95),
+    pressMs: drags.flatMap((d) => d.presses).map((x) => Math.round(x)),
+    moveP95: percentile(moves, 0.95),
+    sizes: [opened, pulled, flared].map((s) => s.match(/[\d.]+ cm/g)?.slice(0, 2)),
+  })
+  await click('修坯')
+  await shot('trim')
+  await click('定型')
+  await button('入窑').waitFor()
+  await shot('glaze')
+  if (mobile) {
+    await page.setViewportSize({ width: 844, height: 390 })
+    await delay(750)
+    await shot('landscape')
+  }
+  report('Layout-' + name, [...layout])
   assert.deepEqual(errors, [])
-  console.log('ClaySpin loaded and responded to shaping', site.href, await page.locator('output').innerText())
+  await page.close()
+}
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || undefined,
+  args: ['--enable-unsafe-swiftshader'],
+})
+try {
+  for (const mobile of [false, true]) await play(browser, mobile)
 } finally {
   await browser.close()
 }
