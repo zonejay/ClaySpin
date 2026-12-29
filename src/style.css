@@ -82,7 +82,7 @@ progress { accent-color: var(--rust); height: 8px; width: min(28vw, 220px); }
 .ticket { position: absolute; top: 98px; left: var(--edge); width: 232px; padding: 10px 16px 7px; }
 .change { width: 100%; text-align: left; gap: 10px; }
 .change span { flex: 1; }
-.change b { display: block; font: bold 20px/1.6 var(--serif); letter-spacing: .06em; }
+.change b { white-space: nowrap; display: block; font: bold 20px/1.6 var(--serif); letter-spacing: .06em; }
 .change small { display: block; font-size: 12px; letter-spacing: .12em; color: #996345; }
 .silhouette { width: 56px; height: 56px; }
 .ticket p { margin: 7px 0 9px; color: #6a5140; font-size: 13px; line-height: 1.75; }
@@ -142,7 +142,7 @@ nav .icon { width: 46px; padding: 0; }
 
 /* Keep the view controls clear of the palette and the editable surface. */
 @media (max-width: 1000px) {
-  .ticket { width: 196px; }
+  .ticket { width: 220px; }
   .readout { bottom: calc(var(--safe) + 94px); }
   .glaze .palette { bottom: calc(var(--safe) + 82px); }
 }
