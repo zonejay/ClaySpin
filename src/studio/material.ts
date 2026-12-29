@@ -1,0 +1,93 @@
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, ShaderMaterial, Vector3 } from 'three'
+import type { Clay } from '../model/clay'
+
+// One tileable field shared by wood, brushed metal and clay. Mipmaps
+// suppress the finest grains as the player zooms out.
+export function grainField(size = 512) {
+  const data = new Uint8Array(size * size * 4)
+  let seed = 7934
+  for (let i = 0; i < data.length; i++) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    data[i] = seed >>> 24
+  }
+  const tex = new DataTexture(data, size, size, RGBAFormat)
+  tex.magFilter = LinearFilter
+  tex.minFilter = LinearMipmapLinearFilter
+  tex.wrapS = tex.wrapT = RepeatWrapping
+  tex.generateMipmaps = true
+  tex.needsUpdate = true
+  return tex
+}
+
+export const objectVertex = /* glsl */`
+varying vec3 local, world, n;
+varying vec2 st;
+#ifdef CLAY
+attribute vec2 surface;
+varying vec2 info;
+#endif
+void main() {
+  local = position;
+  world = (modelMatrix * vec4(position,1.)).xyz;
+  n = mat3(modelMatrix) * normal;
+  st = uv;
+  #ifdef CLAY
+  info = surface;
+  #endif
+  gl_Position = projectionMatrix * viewMatrix * vec4(world,1.);
+}`
+
+const clayFragment = /* glsl */`
+uniform sampler2D grain;
+uniform float height;
+uniform vec3 eye;
+varying vec3 local, world, n;
+varying vec2 st, info;
+
+void main() {
+  float r = length(local.xz);
+  vec2 p = vec2(local.x + local.z * 0.6, local.y - local.z * 0.75);
+  vec4 fine = texture2D(grain, p * 0.11);
+  vec4 medium = texture2D(grain, p * 0.017);
+  float cloud = texture2D(grain, p * 0.002).b - 0.5;
+  float warp = sin(local.x * 1.9 + local.y) * 0.025 + sin(local.z * 3.6) * 0.009;
+  float ring = local.y + warp + r * 0.55;
+  float bands = sin(ring * 12.0 + 1.2 * sin(ring * 6.) + cloud * 0.5);
+  float stria = sin(ring * 41. + sin(ring * 9.) * 2.);
+  float grainy = fine.r - 0.5;
+  float ridge = bands * 0.051 + stria * 0.024 + (texture2D(grain, vec2(0.2, ring * 0.052)).r - 0.5) * 0.07;
+  vec3 N = normalize(n);
+  vec3 radial = vec3(world.x, 0., world.z) / max(r, 0.01);
+  vec3 tangent = normalize(vec3(0.,1.,0.) - radial * N.y + 0.001);
+  N = normalize(N + (fine.rgb-0.5)*0.14 + (medium.rgb-0.5)*0.037 + ridge*tangent);
+  vec3 sun = normalize(vec3(-0.85, 0.86, 0.32));
+  float NoL = dot(N,sun);
+  float light = smoothstep(-0.5,1.1, NoL);
+  float ao = 1.0 - info.x * clamp((height - local.y) * 0.5, 0., 0.79);
+  float shade = 0.68 + 0.32 * smoothstep(0.,0.55,local.y);
+  vec3 tint = mix(vec3(0.41,0.19,0.105), vec3(0.88,0.56,0.365), light);
+  tint += 0.045 * max(0., -NoL) + 0.046 * cloud;
+  tint += 0.083 * grainy + 0.016 * bands + 0.012 * stria;
+  tint -= 0.13 * smoothstep(0.78,0.98,fine.b);
+  tint -= info.y * 1.35;
+  vec3 reflected = reflect(-eye, N);
+  float fresnel = pow(1. - max(dot(N,eye),0.), 3.);
+  float wet = pow(max(0.,dot(N,normalize(sun+eye))), 57.);
+  float sky = smoothstep(0.35,0.95,reflected.y);
+  float window = smoothstep(-0.2,0.62,-reflected.x) * smoothstep(-0.35,0.4,reflected.y);
+  float rim = max(dot(N,normalize(vec3(0.55,0.37,-0.84))),0.);
+  vec3 gloss = vec3(1.,0.92,0.8) * (0.32*wet + 0.11*window + sky*0.048 + 0.29*pow(rim,4.) + fresnel*0.12);
+  gl_FragColor = vec4((tint + gloss) * ao * shade, 1.);
+}`
+
+export class ClayMaterial extends ShaderMaterial {
+  constructor(grain: DataTexture) {
+    super({
+      uniforms: { grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
+      defines: {CLAY: 1}, vertexShader: objectVertex, fragmentShader: clayFragment,
+    })
+  }
+  update(c: Clay) {
+    this.uniforms.height.value = c.height
+  }
+}

@@ -76,12 +76,13 @@ export class VesselGeometry extends BufferGeometry {
     for (let i = 0; i <= N; i++) {
       this.add(c.radius[i] - c.grooves[i], mix(foot, h - lip, i / N))
     }
+    const shoulder = Math.min((rim - bore - lip - inside) * 0.65, 0.72 * (1 - c.opening))
     for (let i = 1; i <= BEVEL; i++) {
       const a = i / BEVEL * Math.PI / 2
-      this.add(rim - lip * (1 - Math.cos(a)), h - lip + lip * Math.sin(a))
+      this.add(rim - lip * (1 - Math.cos(a)) - shoulder * i / BEVEL, h - lip + lip * Math.sin(a))
     }
     for (let i = 1; i <= TOP; i++) {
-      this.add(mix(rim - lip, c.opening ? bore + inside : rim * 0.055, i / TOP), h)
+      this.add(mix(rim - lip - shoulder, c.opening ? bore + inside : rim * 0.055, i / TOP), h)
     }
     if (!c.opening) return
     for (let i = 1; i <= BEVEL; i++) {

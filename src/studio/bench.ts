@@ -1,0 +1,95 @@
+import {
+  Group, LatheGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping,
+  ShaderMaterial, TextureLoader, Vector2, type DataTexture, type Scene,
+} from 'three'
+import { objectVertex } from './material'
+
+export function turned(points: number[][], color: string, metalness = 0, roughness = 0.58, segments = 144) {
+  return new Mesh(new LatheGeometry(points.map(([r, h]) => new Vector2(r, h)), segments),
+    new MeshStandardMaterial({ color, metalness, roughness }))
+}
+
+const vertexShader = objectVertex
+const common = /* glsl */`
+varying vec3 local, world, n;
+varying vec2 st;
+uniform sampler2D grain;
+uniform float radius;
+`
+const table = common + /* glsl */`
+uniform sampler2D oak;
+void main() {
+  vec2 p = world.xz;
+  vec3 wood = texture2D(oak, p / 46. + 0.5).rgb;
+  float dist = length(p);
+  // Mullions and reflected warm light from the window on the left.
+  float x = p.x + p.y * 0.71;
+  float z = p.y - p.x * 0.21;
+  float pane = smoothstep(0.15, 1.5, abs(mod(x + 9., 12.) - 6.))
+             * smoothstep(0., 2., abs(mod(z + 5., 16.) - 8.));
+  float sun = (1.-smoothstep(-14.,8.,x)) * pane;
+  float occlusion = smoothstep(8.,11.5,dist);
+  float shadow = smoothstep(9., 13., length(p - vec2(2.5,-0.65)));
+  float castLight = mix(0.72,1.,shadow);
+  vec3 c = wood * (vec3(0.85,0.82,0.81) + sun*vec3(0.38,0.43,0.43));
+  c += sun*vec3(0.12,0.12,0.1) + 0.14 * (1.-smoothstep(-21.,-4.,p.y));
+  c *= castLight * mix(0.36,1.,occlusion);
+  c *= 1. - smoothstep(5.,21.,p.y)*0.23;
+  gl_FragColor = vec4(c,1.);
+}`
+
+const steel = common + /* glsl */`
+void main() {
+  vec2 p = local.xz;
+  float r = length(p);
+  float a = atan(world.z, world.x);
+  float rings = abs(fract(r*0.84)-0.5);
+  float cut = 1. - smoothstep(0.003,0.033,rings);
+  float edge = 1. - smoothstep(0.,0.025,abs(rings-0.034));
+  float lines = texture2D(grain,vec2(0.13,r * 0.068)).g-0.5;
+  vec4 dust = texture2D(grain,p*0.074);
+  float stains = texture2D(grain,p*0.003).r;
+  float reflection = pow(0.5+0.5*cos(2.*a+0.77),4.);
+  float sun = 1.-smoothstep(-8.,5.,world.x);
+  vec3 base = mix(vec3(0.435,0.422,0.392),vec3(0.76,0.732,0.66),sun);
+  base += vec3(0.14,0.134,0.113)*reflection + 0.09*lines + 0.087*(dust.r-0.5);
+  base += -0.17*cut + 0.087*edge;
+  float slip = smoothstep(0.69,0.95,stains+0.12*lines+dust.b*0.09);
+  base = mix(base, vec3(0.66,0.48,0.345), slip*0.7);
+  base = mix(base, vec3(0.71,0.46,0.32), (1.-smoothstep(radius,radius+0.8,r+lines*0.35))*0.68);
+  base *= 0.5 + 0.5*smoothstep(radius-0.06,radius+0.22,r);
+  base *= 0.67 + 0.33*smoothstep(radius-0.5,radius+1.23,r * 0.96);
+  base *= 0.78 + 0.22*smoothstep(radius-0.56,radius+1.9,length(world.xz-vec2(1.4,0.26)));
+  base += 0.13 * smoothstep(8.32,8.39,r);
+  float tick = (1.-smoothstep(0.072,0.1,abs(p.x)))*smoothstep(7.63,7.68,p.y);
+  gl_FragColor = vec4(mix(base,vec3(1.,0.98,0.875),tick),1.);
+}`
+
+export function makeBench(scene: Scene, grain: DataTexture) {
+  const oak = new TextureLoader().load(import.meta.env.BASE_URL + 'oak.webp')
+  oak.wrapS = oak.wrapT = RepeatWrapping
+  oak.anisotropy = 4
+  const radius = { value: 3 }
+  const uniforms = { oak: { value: oak }, grain: { value: grain }, radius }
+  const board = new Mesh(new PlaneGeometry(160, 95),
+    new ShaderMaterial({ uniforms, vertexShader, fragmentShader: table }))
+  board.rotation.x = -Math.PI / 2
+  board.position.set(0, -2.75, 25)
+  scene.add(board)
+
+  const pan = turned([[8.55,-2.74],[8.83,-2.67],[9.25,-2.4],[9.92,-1.49],[9.97,-1.33],
+    [9.87,-1.18],[9.67,-1.12],[9.58,-1.17],[9.5,-1.31],[9.25,-1.87],[8.72,-2.22],[8,-2.3],[0,-2.3]], '#52615c')
+  scene.add(pan)
+  scene.add(turned([[9.92,-1.46],[9.99,-1.32],[9.96,-1.21],[9.79,-1.1],[9.63,-1.11],[9.54,-1.2],[9.5,-1.31]],
+    '#c1b79c', 0.13))
+  scene.add(turned([[9.45,-1.48],[9.28,-1.93],[8.79,-2.23],[0,-2.23]], '#45352a'))
+  const wheel = new Group()
+  wheel.add(turned([[7.39,-2.31],[7.7,-1.35],[8.36,-1.2],[8.48,-1.06],[8.49,-0.23],[8.48,-0.13],[8.4,-0.014],[8.32,0]],
+    '#82796c', 0.25, 0.47))
+  wheel.add(turned([[8.49,-0.63],[8.5,-0.58],[8.48,-0.53]],'#5e5b56', 0.15))
+  const disk = new Mesh(new LatheGeometry([new Vector2(0,0), new Vector2(8.4,0)].reverse(), 160),
+    new ShaderMaterial({ uniforms, vertexShader, fragmentShader: steel }))
+  wheel.add(disk)
+  scene.add(wheel)
+  return { wheel, radius, oak }
+}

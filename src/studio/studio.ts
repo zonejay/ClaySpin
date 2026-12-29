@@ -1,0 +1,164 @@
+import {
+  DirectionalLight, HemisphereLight, Mesh, OrthographicCamera, Raycaster, Scene, Vector2,
+  Vector3, WebGLRenderer,
+} from 'three'
+import { clamp, mix, type Clay } from '../model/clay'
+import { VesselGeometry } from '../model/vessel'
+import { makeBench } from './bench'
+import { ClayMaterial, grainField } from './material'
+
+export interface Point { x: number; y: number }
+export type View = 'front' | 'top' | 'home'
+const PITCH = 0.397
+
+export class Studio {
+  readonly renderer: WebGLRenderer
+  readonly scene = new Scene()
+  readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 250)
+  readonly grain = grainField()
+  readonly bench = makeBench(this.scene, this.grain)
+  readonly clay = new Mesh(new VesselGeometry(innerWidth < 650 ? 96 : 144), new ClayMaterial(this.grain))
+  private ray = new Raycaster()
+  private pointer = new Vector2()
+  private center = 2.2
+  private span = 20.6
+  private frame = 0
+  private last = 0
+  private readonly resize: ResizeObserver
+  private dirty = true
+  private width = 1
+  private height = 1
+  private focus = 2.2
+  private fit = 20.6
+  private zoom = 1
+  pitch = PITCH
+  spinning = true
+  frozen = false
+  onFrame?: (time: number, dt: number) => void
+  get scale() { return this.height * this.zoom / this.span }
+
+  constructor(readonly canvas: HTMLCanvasElement, initial: Clay) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
+    const key = new DirectionalLight(0xffe3bb, 2.2)
+    key.position.set(-8, 10, 4)
+    const bounce = new DirectionalLight(0xffe7d7, 1.3)
+    bounce.position.set(3, 4, -7)
+    this.scene.add(new HemisphereLight(0xfff6e9, 0xbb8263, 1.38), key, bounce)
+    this.bench.wheel.add(this.clay)
+    this.display(initial)
+    this.fitClay(initial, true)
+    this.resize = new ResizeObserver(() => this.layout())
+    this.resize.observe(canvas)
+    this.layout()
+    document.addEventListener('visibilitychange', this.visibility)
+    this.visibility()
+  }
+
+  display(c: Clay) {
+    this.clay.geometry.update(c)
+    this.clay.material.update(c)
+    this.bench.radius.value = c.radius[0]
+    this.dirty = true
+  }
+
+  fitClay(c: Clay, instant = false) {
+    this.focus = c.height * 0.5
+    this.fit = Math.max(20.6, c.height * 1.75)
+    if (instant) { this.span = this.fit; this.center = this.focus }
+    this.dirty = true
+  }
+
+  private layout() {
+    this.width = Math.max(1, this.canvas.clientWidth)
+    this.height = Math.max(1, this.canvas.clientHeight)
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.width < 650 ? 1.6 : 1.8))
+    this.renderer.setSize(this.width, this.height, false)
+    this.updateCamera()
+  }
+
+  private updateCamera() {
+    const halfH = this.height / this.scale / 2
+    const halfW = this.width / this.scale / 2
+    const eye = this.clay.material.uniforms.eye.value as Vector3
+    eye.set(0, Math.sin(this.pitch), Math.cos(this.pitch))
+    this.camera.position.copy(eye).multiplyScalar(80)
+    this.camera.position.y += this.center
+    this.camera.lookAt(0, this.center, 0)
+    Object.assign(this.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH })
+    this.camera.updateProjectionMatrix()
+    this.camera.updateMatrixWorld()
+    this.dirty = true
+  }
+
+  view(view: View) {
+    this.pitch = view === 'home' ? PITCH : view === 'front' ? 0.012 : 1.54
+    this.zoom = 1
+    this.updateCamera()
+  }
+
+  orbit(dx: number, dy: number, factor = 1) {
+    this.bench.wheel.rotation.y += dx * 0.009
+    this.pitch = clamp(this.pitch + dy * 0.006, 0.012, 1.54)
+    this.zoom = clamp(this.zoom * factor, 0.63, 2.65)
+    this.updateCamera()
+  }
+
+  project(x: number, y: number, z = 0) {
+    return { x: this.width / 2 + x * this.scale,
+      y: this.height / 2 - ((y - this.center) * Math.cos(this.pitch) - z * Math.sin(this.pitch)) * this.scale }
+  }
+
+  pick(p: Point) {
+    this.clay.updateWorldMatrix(true, false)
+    this.pointer.set(2 * p.x / this.width - 1, 1 - 2 * p.y / this.height)
+    this.ray.setFromCamera(this.pointer, this.camera)
+    return this.ray.intersectObject(this.clay, false)[0]
+  }
+
+  private visibility = () => {
+    cancelAnimationFrame(this.frame)
+    this.last = 0
+    if (!document.hidden) this.frame = requestAnimationFrame(this.tick)
+  }
+
+  private tick = (time: number) => {
+    const dt = Math.min(0.08, (time - (this.last || time)) / 1000)
+    this.last = time
+    const desired = Math.max(this.fit, 13.8 * this.height / this.width)
+    if (!this.frozen && (Math.abs(this.center - this.focus) > 0.001 || Math.abs(this.span - desired) > 0.001)) {
+      const t = 1 - Math.exp(-dt * 9)
+      this.span = mix(this.span, desired, t)
+      this.center = mix(this.center, this.focus, t)
+      this.updateCamera()
+    }
+    if (this.spinning) {
+      this.bench.wheel.rotation.y += dt * 1.18
+      this.dirty = true
+    }
+    this.onFrame?.(time, dt)
+    if (this.dirty) this.render()
+    this.frame = requestAnimationFrame(this.tick)
+  }
+
+  render() {
+    this.renderer.render(this.scene, this.camera)
+    this.dirty = false
+  }
+
+  invalidate() { this.dirty = true }
+
+  dispose() {
+    this.resize.disconnect()
+    cancelAnimationFrame(this.frame)
+    document.removeEventListener('visibilitychange', this.visibility)
+    this.scene.traverse(obj => {
+      if (obj instanceof Mesh) {
+        obj.geometry.dispose()
+        obj.material.dispose()
+      }
+    })
+    this.grain.dispose()
+    this.bench.oak.dispose()
+    this.renderer.dispose()
+  }
+}
