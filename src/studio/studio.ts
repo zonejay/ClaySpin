@@ -43,7 +43,8 @@ export class Studio {
   private fit = 20.6
   private minWidth = 13.8
   private diameter = 0
-  private slow = false
+  private slowFrames = 0
+  private displayed?: Clay
   private nativeRatio = 1
   private zoom = 1
   pitch = PITCH
@@ -73,6 +74,11 @@ export class Studio {
   }
 
   display(c: Clay) {
+    if (this.displayed === c) {
+      this.dirty = true
+      return
+    }
+    this.displayed = c
     this.clay.geometry.update(c)
     this.clay.material.update(c)
     this.bench.radius.value = c.radius[0]
@@ -187,10 +193,12 @@ export class Studio {
 
   private tick = (time: number) => {
     const dt = Math.min(0.3, (time - (this.last || time)) / 1000)
-    if (dt > 0.065 && this.spinning) this.slow = true
+    if (this.spinning && !this.frozen && dt) {
+      this.slowFrames = clamp(this.slowFrames + (dt > 0.05 ? 1 : -1), 0, 8)
+    }
     // Lower fill cost during actual manipulation on slow devices. Never
     // change CSS coordinates, raycasting or the tessellation of the outline.
-    const ratio = this.frozen && this.slow ? Math.min(this.nativeRatio, 0.68) : this.nativeRatio
+    const ratio = this.frozen && this.slowFrames >= 4 ? Math.min(this.nativeRatio, 0.68) : this.nativeRatio
     if (this.renderer.getPixelRatio() !== ratio) {
       this.renderer.setPixelRatio(ratio)
       this.dirty = true
@@ -203,7 +211,7 @@ export class Studio {
       this.center = mix(this.center, this.focus, t)
       this.updateCamera()
     }
-    if (this.spinning) {
+    if (this.spinning && this.speed > 0) {
       this.bench.wheel.rotation.y += dt * this.speed
       this.dirty = true
     }

@@ -7,9 +7,16 @@ export interface Contact extends Point {
   scale: number
   pitch: number
   touch: boolean
+  belowTop?: boolean
+  center?: Point
 }
 
 export function displacement(start: Contact, p: Point) {
+  if (start.pitch > 1.18 && start.center) {
+    const { x,y } = start.center
+    const radial = Math.hypot(p.x-x,p.y-y) - Math.hypot(start.x-x,start.y-y)
+    return { radial: radial/start.scale, vertical: 0, at: start.at }
+  }
   const dx = (p.x - start.x) * start.side
   const dy = start.y - p.y
   // Forgive a little lateral motion on a vertical pull and vice versa.
@@ -64,8 +71,8 @@ export class Controls {
       && Math.abs(p.y - top.y) < scale * 1.1 + margin
     if (!hit && !(clay.opening < 1 && center)) return
     const at = hit ? clamp(hit.point.y / clay.height) : 1
-    if (clay.opening < 1 && !center && at < 0.55) return
-    return { ...p, side, scale, touch, pitch: studio.pitch, at: at > 0.91 ? 1 : at }
+    const belowTop = clay.opening < 1 && !center && at < 0.55
+    return { ...p, belowTop, center: top, side, scale, touch, pitch: studio.pitch, at: at > 0.91 ? 1 : at }
   }
 
   private point(e: PointerEvent): Point {

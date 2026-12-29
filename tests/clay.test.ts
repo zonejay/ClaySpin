@@ -75,3 +75,9 @@ it('连续拢颈时过渡平滑，压低和重复操作不产生明显泥量漂�
   }
   expect(largest).toBeLessThan(0.002)
 })
+
+it('俯视时在任意方位向外拖都扩口，不意外提拉', () => {
+  const start = { x: 300, y: 240, at: 1, side: 1, scale: 40, pitch: 1.54, touch: true, center:{x:300,y:360} }
+  expect(displacement(start,{x:300,y:200})).toEqual({ radial: 1, vertical: 0, at: 1 })
+  expect(displacement({...start,y:480},{x:300,y:520})).toEqual({ radial: 1, vertical: 0, at: 1 })
+})

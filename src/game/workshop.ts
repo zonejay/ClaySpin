@@ -153,6 +153,7 @@ export function useWorkshop() {
   const outline = ref(false)
   const projection = shallowRef<Projection>({x:0, y:0, scale:1, pitch:0})
   const painter = usePainter(work)
+  const hasGlaze = computed(() => work.value.layer.some(Boolean))
   const message = computed(() => guidance(work.value,stage.value,trimTool.value,painter.paintTool.value))
   const choosing = ref(false)
   const pending = ref<OrderId>()
@@ -333,6 +334,7 @@ export function useWorkshop() {
         contact.value = p
         touching.value = p.touch
         changed = limited.value = false
+        if (p.belowTop) collection.toast('先按住泥团顶部，向下压出一个窝。')
         if (stage.value === 'glaze') {
           sound.effect('water')
           painter.begin(studio, p)
@@ -351,6 +353,7 @@ export function useWorkshop() {
         return true
       },
       move(grip, p) {
+        if (grip.belowTop) return
         const prev = contact.value ?? grip
         sound.rub(Math.hypot(p.x - prev.x,p.y - prev.y), !!knife)
         contact.value = p
@@ -445,7 +448,7 @@ export function useWorkshop() {
     collection.close()
   })
 
-  return { pinned, pin, choosingClay, changeClay, decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
+  return { hasGlaze, pinned, pin, choosingClay, changeClay, decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
     runGlaze, download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }
