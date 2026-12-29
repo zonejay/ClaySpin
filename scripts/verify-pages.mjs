@@ -83,7 +83,8 @@ async function play(browser, mobile) {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text())
+    if (message.type() === 'error' || message.text().includes('Falling back to WebGL'))
+      errors.push(message.text())
   })
   page.on('response', (response) => {
     if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
@@ -202,32 +203,43 @@ async function play(browser, mobile) {
 
   async function continuous(label, screen) {
     // Keep the short opening/pulling/flaring benchmark above comparable
-    // across releases. Separately stream mouse input faster than 60 Hz,
-    // bounding the backlog instead of waiting for a paint after every move.
-    const factor = screen.height / height
-    const x = screen.width / 2 + 3.72 * scale * factor
-    const y = screen.height / 2 - 2.1 * scale * factor
+    // across releases. Stream touch or mouse input faster than 60 Hz and
+    // bound the backlog instead of waiting for a paint after every move.
+    // The upright phone is width-limited. The wide phone fits the whole
+    // 20.6 cm studio view. Trace the same path in clay space at each size.
+    const resized = screen.height / height
+    const pxPerCm = mobile && screen.width > screen.height ? screen.height / 20.6 : scale * resized
+    const factor = mobile ? pxPerCm / (900 / 20.6) : resized
+    const x = screen.width / 2 + 3.72 * pxPerCm
+    const y = screen.height / 2 - 2.1 * pxPerCm
     const intervals = []
     const timings = []
     const runs = []
     let dispatched = 0
     for (let round = 0; round < 3; round++) {
-      await page.mouse.move(x, y)
-      await page.mouse.down()
+      if (mobile) await touch('touchStart', x, y)
+      else {
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+      }
       await page.locator('.contact').waitFor()
       await sample()
       const start = performance.now()
       const pending = new Set()
       while (performance.now() - start < 4000) {
         const t = (performance.now() - start) * 0.004
-        const event = session.send('Input.dispatchMouseEvent', {
-          type: 'mouseMoved',
-          x: x + factor * 42 * Math.sin(t),
-          y: y - factor * 40 * (1 - Math.cos(t)),
-          button: 'left',
-          buttons: 1,
-          pointerType: 'mouse',
-        })
+        const px = x + factor * 42 * Math.sin(t)
+        const py = y - factor * 40 * (1 - Math.cos(t))
+        const event = mobile
+          ? touch('touchMove', px, py)
+          : session.send('Input.dispatchMouseEvent', {
+              type: 'mouseMoved',
+              x: px,
+              y: py,
+              button: 'left',
+              buttons: 1,
+              pointerType: 'mouse',
+            })
         pending.add(event)
         dispatched++
         event.then(() => pending.delete(event))
@@ -243,16 +255,23 @@ async function play(browser, mobile) {
       timings.push(...result.moves)
       // The return to the original grip cancels the stroke. No new undo
       // entries or smoothing are allowed, even after a long movement.
-      await page.mouse.move(x, y)
-      await page.mouse.up()
+      if (mobile) {
+        await touch('touchMove', x, y)
+        await touch('touchEnd')
+      } else {
+        await page.mouse.move(x, y)
+        await page.mouse.up()
+      }
       assert.equal(await read(), flared)
     }
     const pixels = await page
       .locator('canvas[aria-label="陶轮与陶泥"]')
       .evaluate((canvas) => [canvas.width, canvas.height])
+    const layered = (await page.locator('canvas[aria-hidden]:not([hidden])').count()) === 2
     report(label, {
       viewport: [screen.width, screen.height],
       pixels,
+      layered,
       runs,
       dragHz: hz(intervals),
       dragFrames: intervals.length,
@@ -264,25 +283,25 @@ async function play(browser, mobile) {
       moveP95: percentile(timings, 0.95),
     })
   }
-  if (!mobile) {
-    await continuous('ClaySpin-desktop-continuous', viewport)
-    const wide = { width: 1920, height: 1080 }
-    await page.setViewportSize(wide)
-    await delay(2200)
-    await shot('wide')
-    await continuous('ClaySpin-desktop-1080p', wide)
-    await page.setViewportSize(viewport)
-  }
+  await continuous('ClaySpin-' + name + '-continuous', viewport)
+  const wide = mobile ? { width: 844, height: 390 } : { width: 1920, height: 1080 }
+  await page.setViewportSize(wide)
+  await delay(2200)
+  await shot(mobile ? 'wheel-landscape' : 'wide')
+  await continuous(mobile ? 'ClaySpin-phone-landscape' : 'ClaySpin-desktop-1080p', wide)
   await click('暂停转盘')
   await page.waitForFunction(() => {
     const canvas = document.querySelector('canvas')
     const pixelRatio = Math.min(devicePixelRatio, innerWidth < 650 ? 1.6 : 1.8)
     return (
       canvas.width === Math.floor(innerWidth * pixelRatio) &&
+      canvas.height === Math.floor(innerHeight * pixelRatio) &&
       getComputedStyle(canvas).opacity === '1' &&
       !document.querySelector('canvas[aria-hidden]:not([hidden])')
     )
   })
+  await page.setViewportSize(viewport)
+  assert.equal(await read(), flared)
   await click('启动转盘')
   await click('修坯')
   await shot('trim')
