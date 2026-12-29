@@ -1,0 +1,137 @@
+import { BufferAttribute, BufferGeometry } from 'three'
+import { bottom, inner, mix, N, sample, type Clay } from './clay'
+
+const BEVEL = 6
+const TOP = 10
+const MAX_RINGS = 2 * N + 4 * BEVEL + TOP + 1
+
+/** Reusable surface of revolution. Increasing path runs up the outside,
+ * over the lip and down inside. Only the UV seam is duplicated. */
+export class VesselGeometry extends BufferGeometry {
+  private readonly radii = new Float64Array(MAX_RINGS)
+  private readonly heights = new Float64Array(MAX_RINGS)
+  private readonly sine: Float64Array
+  private readonly cosine: Float64Array
+  private readonly stride: number
+  private count = 0
+  private readonly solid: BufferAttribute
+  private readonly hollow: BufferAttribute
+
+  constructor(readonly segments = 128) {
+    super()
+    this.stride = segments + 1
+    this.sine = Float64Array.from({ length: this.stride }, (_, i) => Math.sin((i % segments) * 2 * Math.PI / segments))
+    this.cosine = Float64Array.from({ length: this.stride }, (_, i) => Math.cos((i % segments) * 2 * Math.PI / segments))
+    const capacity = MAX_RINGS * this.stride + 2
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['surface', 2]] as const) {
+      this.setAttribute(name, new BufferAttribute(new Float32Array(capacity * size), size))
+    }
+    const idx = new Uint32Array(MAX_RINGS * segments * 6)
+    let k = 0
+    for (let i = 0; i < segments; i++) {
+      idx[k++] = 0; idx[k++] = i + 2; idx[k++] = i + 1
+    }
+    for (let r = 1; r < MAX_RINGS; r++) {
+      for (let i = 0; i < segments; i++) {
+        const a = 1 + (r - 1) * this.stride + i
+        const b = a + this.stride
+        idx[k++] = a; idx[k++] = a + 1; idx[k++] = b
+        idx[k++] = b; idx[k++] = a + 1; idx[k++] = b + 1
+      }
+    }
+    const capped = (rings: number) => {
+      const stop = 3 * segments + 6 * segments * (rings - 1)
+      const fan = idx.slice(0, stop + 3 * segments)
+      const end = 1 + rings * this.stride
+      for (let i = 0; i < segments; i++) {
+        const a = end - this.stride + i
+        fan.set([a, a + 1, end], stop + 3 * i)
+      }
+      return new BufferAttribute(fan, 1)
+    }
+    this.solid = capped(N + 2 * BEVEL + TOP + 1)
+    this.hollow = capped(MAX_RINGS)
+  }
+
+  private add(r: number, y: number) {
+    this.radii[this.count] = r
+    this.heights[this.count++] = y
+  }
+
+  private profile(c: Clay) {
+    this.count = 0
+    const h = c.height
+    const foot = 0.12
+    const lip = Math.min(0.22, c.wall[N] * 0.46)
+    const rim = c.radius[N] - c.grooves[N]
+    const bore = inner(c, 1)
+    const floor = bottom(c)
+    const floorT = (floor - foot) / (h - lip - foot)
+    const inside = Math.min(lip, (h - floor) * 0.25)
+    const fillet = Math.min(0.28, (h - floor) * 0.18, inner(c, floorT) * 0.6)
+    for (let i = 0; i < BEVEL; i++) {
+      const a = i / BEVEL * Math.PI / 2
+      this.add(c.radius[0] - c.grooves[0] - foot * (1 - Math.sin(a)), foot * (1 - Math.cos(a)))
+    }
+    for (let i = 0; i <= N; i++) {
+      this.add(c.radius[i] - c.grooves[i], mix(foot, h - lip, i / N))
+    }
+    for (let i = 1; i <= BEVEL; i++) {
+      const a = i / BEVEL * Math.PI / 2
+      this.add(rim - lip * (1 - Math.cos(a)), h - lip + lip * Math.sin(a))
+    }
+    for (let i = 1; i <= TOP; i++) {
+      this.add(mix(rim - lip, c.opening ? bore + inside : rim * 0.055, i / TOP), h)
+    }
+    if (!c.opening) return
+    for (let i = 1; i <= BEVEL; i++) {
+      const a = i / BEVEL * Math.PI / 2
+      this.add(bore + inside * (1 - Math.sin(a)), h - inside * (1 - Math.cos(a)))
+    }
+    for (let i = 1; i <= N; i++) {
+      const y = mix(h - inside, floor + fillet, i / N)
+      this.add(inner(c, mix(1, floorT, i / N)), y)
+    }
+    for (let i = 1; i <= BEVEL; i++) {
+      const a = i / BEVEL * Math.PI / 2
+      this.add(inner(c, floorT) - fillet * (1 - Math.cos(a)), floor + fillet * (1 - Math.sin(a)))
+    }
+  }
+
+  update(c: Clay) {
+    this.profile(c)
+    const { position, normal, uv, surface } = this.attributes
+    const { segments: n, stride } = this
+    const end = 1 + this.count * stride
+    const floor = bottom(c)
+    position.setXYZ(0, 0, 0, 0)
+    normal.setXYZ(0, 0, -1, 0)
+    position.setXYZ(end, 0, floor, 0)
+    normal.setXYZ(end, 0, 1, 0)
+    uv.setXY(end, 0.5, floor / c.height)
+    surface.setXY(end, c.opening, 0)
+    for (let j = 0; j < this.count; j++) {
+      const r = this.radii[j], y = this.heights[j]
+      const prev = Math.max(j - 1, 0), next = Math.min(this.count - 1, j + 1)
+      const dr = this.radii[next] - this.radii[prev]
+      const dy = this.heights[next] - this.heights[prev]
+      const len = Math.hypot(dr, dy) || 1
+      const t = y / c.height
+      const inward = j > N + 2 * BEVEL + TOP ? c.opening : 0
+      const groove = sample(c.grooves, t)
+      for (let i = 0; i <= n; i++) {
+        const k = 1 + j * stride + i
+        position.setXYZ(k, r * this.sine[i], y, r * this.cosine[i])
+        normal.setXYZ(k, dy / len * this.sine[i], -dr / len, dy / len * this.cosine[i])
+        uv.setXY(k, i / n, t)
+        surface.setXY(k, inward, groove)
+      }
+    }
+    this.setIndex(c.opening ? this.hollow : this.solid)
+    // Unused hollow vertices must not affect a smaller solid's bounds.
+    if (!c.opening) position.array.fill(0, (end + 1) * 3)
+    for (const a of [position, normal, uv, surface]) a.needsUpdate = true
+    this.computeBoundingBox()
+    this.computeBoundingSphere()
+  }
+}
