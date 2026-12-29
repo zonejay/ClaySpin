@@ -1,5 +1,7 @@
 # 泥间 · ClaySpin
 
+**[在线试玩《泥间》](https://zonejay.github.io/ClaySpin/)**
+
 一款中文 3D 陶艺小游戏。打开即从“清晨茶盏”的实心泥团开始。Vue 3、TypeScript、Vite、Three.js，纯前端，无需账号、密钥或外部资源服务。
 
 ## 开始
@@ -33,6 +35,12 @@ npm run test:e2e
 - `build` 执行类型检查并输出 `dist/`。`portable` 把脚本、样式、纹理和图标内嵌到 `portable/index.html`，便于离线试玩。若浏览器限制本地文件，请通过 HTTP 服务访问。第三方许可清单位于 `dist/THIRD_PARTY_LICENSES.md`，单文件版内含同一份许可。
 - Vitest 覆盖截面、网格、手势、修坯、历史、釉面、评分、存档事务与 STL。Playwright 使用真实鼠标和触控事件，覆盖 1440×900、390×844、三个订单和自由创作。过程截图在 `test-results/`。
 - 端到端测试默认复用或启动 5173 服务。验证生产包时，在单独终端运行 `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`，然后执行 `TEST_URL=http://127.0.0.1:4173 npm run test:e2e`。优先用 `CHROMIUM_PATH` 或系统 `/usr/bin/chromium`，没有时先运行 `npx playwright install chromium`。云端可用软件 WebGL，性能随浏览器和设备变化。
+
+## GitHub Pages
+
+每次推送到 `main` 都会触发[自动部署](https://github.com/zonejay/ClaySpin/actions/workflows/pages.yml)。单元测试、类型检查和生产构建通过后，工作流将 `dist/` 的内容发布到 `gh-pages` 分支根目录。游戏源码只需在 `main` 更新。
+
+发布后，工作流会核对[线上版本](https://zonejay.github.io/ClaySpin/version.txt)与本次提交号，并用 Chrome 打开游戏、拖动开孔、检查修坯按钮。需要重新发布时，可在 Actions 中选择该工作流，点击 **Run workflow** 并选择 `main`。
 
 ## 实现与边界
 

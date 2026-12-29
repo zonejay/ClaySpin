@@ -24,7 +24,6 @@ if (revision) {
     await delay(8000)
   }
   assert.equal(current, revision, 'The expected revision is not live')
-  site.searchParams.set('v', revision)
 }
 
 const browser = await chromium.launch({
