@@ -8,13 +8,17 @@ export const glazes = [
   { id: 5, name: '乌金', color: '#453d35', cost: 45 },
   { id: 6, name: '粉青', color: '#acd6d1', cost: 65 },
 ] as const
-export type Pigment = typeof glazes[number]['id']
+export type Pigment = (typeof glazes)[number]['id']
 export type PaintTool = 'dip' | 'brush' | 'erase'
 export const WIDTH = 512
 export const ROWS = 192
 export const blank = (): Uint8Array => new Uint8Array(WIDTH * ROWS * 2)
 export const foot = (height: number) => clamp(0.48 / height, 0.038, 0.16)
-export interface PaintPoint { u: number; t: number; inside: boolean }
+export interface PaintPoint {
+  u: number
+  t: number
+  inside: boolean
+}
 
 // Two charts share the lip. Row 0 is the foot, the final row is the inner floor.
 function row(t: number, inside: boolean) {
@@ -35,15 +39,15 @@ export function paint(layer: Uint8Array, c: Clay, a: PaintPoint, b: PaintPoint, 
   const steps = Math.max(1, Math.ceil(Math.hypot(du * WIDTH, (b.t - a.t) * ROWS) / 2))
   for (let i = 0; i <= steps; i++) {
     const t = mix(a.t, b.t, i / steps)
-    const x = Math.round((a.u + du * i / steps) * WIDTH)
+    const x = Math.round((a.u + (du * i) / steps) * WIDTH)
     const y = row(t, i * 2 < steps ? a.inside : b.inside)
-    const rx = Math.max(2, 0.4 * WIDTH / (2 * Math.PI * sample(c.radius, t)))
-    const ry = Math.max(2, 0.4 * ROWS / c.height)
+    const rx = Math.max(2, (0.4 * WIDTH) / (2 * Math.PI * sample(c.radius, t)))
+    const ry = Math.max(2, (0.4 * ROWS) / c.height)
     const first = row(foot(c.height), false)
     for (let j = Math.max(first, Math.ceil(y - ry)); j <= Math.min(2 * ROWS - 1, y + ry); j++) {
       const dx = Math.round(rx * Math.sqrt(Math.max(0, 1 - ((j - y) / ry) ** 2)))
       for (let k = x - dx; k <= x + dx; k++) {
-        layer[j * WIDTH + ((k % WIDTH) + WIDTH) % WIDTH] = color
+        layer[j * WIDTH + (((k % WIDTH) + WIDTH) % WIDTH)] = color
       }
     }
   }
@@ -51,7 +55,8 @@ export function paint(layer: Uint8Array, c: Clay, a: PaintPoint, b: PaintPoint, 
 
 /** Surface-area weighted exterior coverage, excluding the unglazed foot. */
 export function coverage(layer: Uint8Array, c: Clay, color: Pigment) {
-  let covered = 0, area = 0
+  let covered = 0,
+    area = 0
   for (let y = row(foot(c.height), false); y < ROWS; y++) {
     const r = sample(c.radius, y / ROWS)
     const dr = sample(c.radius, (y + 1) / ROWS) - r
@@ -66,17 +71,17 @@ export function coverage(layer: Uint8Array, c: Clay, color: Pigment) {
 // the original chart, so a long stroke cannot feed back into itself.
 export function flow(layer: Uint8Array, c: Clay) {
   const next = layer.slice()
-  const first = row(foot(c.height),false)
+  const first = row(foot(c.height), false)
   const rowsPerCm = ROWS / c.height
-  for (let y=first+1;y<ROWS;y++) {
-    for (let x=0;x<WIDTH;x++) {
-      const pigment = layer[y*WIDTH+x]
-      if (!pigment || pigment===layer[(y-1)*WIDTH+x]) continue
-      const a = (x+0.5) / WIDTH * Math.PI * 2
-      const wave = 0.5 + 0.5 * Math.sin(11*a + 1.5*Math.sin(4*a) + 0.4*Math.sin(15*a) + pigment)
-      const bead = wave**5 * (0.7 + 0.27*Math.cos(3*a - pigment))
-      const travel = Math.round(rowsPerCm * (0.052 + 0.078*wave + 1.21*bead))
-      for (let k=y-1;k>=Math.max(first,y-travel);k--) next[k*WIDTH+x] = pigment
+  for (let y = first + 1; y < ROWS; y++) {
+    for (let x = 0; x < WIDTH; x++) {
+      const pigment = layer[y * WIDTH + x]
+      if (!pigment || pigment === layer[(y - 1) * WIDTH + x]) continue
+      const a = ((x + 0.5) / WIDTH) * Math.PI * 2
+      const wave = 0.5 + 0.5 * Math.sin(11 * a + 1.5 * Math.sin(4 * a) + 0.4 * Math.sin(15 * a) + pigment)
+      const bead = wave ** 5 * (0.7 + 0.27 * Math.cos(3 * a - pigment))
+      const travel = Math.round(rowsPerCm * (0.052 + 0.078 * wave + 1.21 * bead))
+      for (let k = y - 1; k >= Math.max(first, y - travel); k--) next[k * WIDTH + x] = pigment
     }
   }
   return next

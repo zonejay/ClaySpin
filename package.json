@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "portable": "vite build --mode portable"
+    "portable": "vite build --mode portable",
+    "format": "prettier --write \"src/**/*.{ts,vue,css}\" \"e2e/*.ts\" \"tests/*.ts\" \"*.ts\"",
+    "format:check": "prettier --check \"src/**/*.{ts,vue,css}\" \"e2e/*.ts\" \"tests/*.ts\" \"*.ts\""
   },
   "dependencies": {
     "@lucide/vue": "^1.96.0",
@@ -24,6 +26,7 @@
     "@types/three": "^0.183.1",
     "@vitejs/plugin-vue": "^6.1.2",
     "fake-indexeddb": "^6.2.9",
+    "prettier": "^3.10.3",
     "typescript": "5.9",
     "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4",

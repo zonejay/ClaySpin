@@ -7,9 +7,17 @@ import { Vault, valid, type Artwork } from '../src/game/storage'
 
 function finished(): Artwork {
   const piece = newPiece()
-  piece.clay = press(piece.clay,1)
-  piece.layer = dip(piece.layer,piece.clay.height,0.2,2)
-  return { piece, name: '春水', stage: 'admire', version: 1, savedAt: Date.now(), delivered: false, thumbnail: 'png' }
+  piece.clay = press(piece.clay, 1)
+  piece.layer = dip(piece.layer, piece.clay.height, 0.2, 2)
+  return {
+    piece,
+    name: '春水',
+    stage: 'admire',
+    version: 1,
+    savedAt: Date.now(),
+    delivered: false,
+    thumbnail: 'png',
+  }
 }
 
 it('先收藏再并发交付，刷新后保存形状、釉色和唯一的奖励', async () => {
@@ -17,32 +25,32 @@ it('先收藏再并发交付，刷新后保存形状、釉色和唯一的奖励'
   const other = await Vault.open('save')
   const art = finished()
   await db.draft(art)
-  expect((await db.save(art,false)).paid).toBe(0)
-  const earned = await Promise.all([db.save(art,true),other.save(art,true)])
-  expect(earned.filter(x => x.paid)).toHaveLength(1)
+  expect((await db.save(art, false)).paid).toBe(0)
+  const earned = await Promise.all([db.save(art, true), other.save(art, true)])
+  expect(earned.filter((x) => x.paid)).toHaveLength(1)
   db.close()
   other.close()
   const reopened = await Vault.open('save')
-  const {draft, profile, gallery} = await reopened.load()
+  const { draft, profile, gallery } = await reopened.load()
   expect(draft).toEqual(art)
-  expect(gallery).toEqual([{...art,delivered:true}])
+  expect(gallery).toEqual([{ ...art, delivered: true }])
   expect(profile.coins).toBe(earned[0].paid + earned[1].paid)
   expect(profile.owned).toContain(4)
-  expect((await reopened.save(art,true)).paid).toBe(0)
+  expect((await reopened.save(art, true)).paid).toBe(0)
   reopened.close()
 })
 it('兑换检查余额且不重复扣款，自由创作不给金币', async () => {
   const db = await Vault.open('redeem')
   const free = finished()
   free.piece.orderId = 'free'
-  expect((await db.save(free,true)).paid).toBe(0)
+  expect((await db.save(free, true)).paid).toBe(0)
   expect((await db.buy(5)).owned).not.toContain(5)
-  for (let i=0;i<10;i++) await db.save(finished(),true)
+  for (let i = 0; i < 10; i++) await db.save(finished(), true)
   const start = (await db.load()).profile.coins
-  await Promise.all([db.buy(5),db.buy(5)])
+  await Promise.all([db.buy(5), db.buy(5)])
   const end = await db.buy(6)
-  expect(end.coins).toBe(start-110)
-  expect(end.owned).toEqual([1,2,3,4,5,6])
+  expect(end.coins).toBe(start - 110)
+  expect(end.owned).toEqual([1, 2, 3, 4, 5, 6])
   db.close()
 })
 it('不载入损坏或版本未知的模型', () => {
@@ -50,7 +58,7 @@ it('不载入损坏或版本未知的模型', () => {
   expect(valid(art)).toBe(true)
   art.piece.clay.radius[30] = NaN
   expect(valid(art)).toBe(false)
-  expect(valid({...finished(),version:0 as 1})).toBe(false)
+  expect(valid({ ...finished(), version: 0 as 1 })).toBe(false)
 })
 
 it('忽略破损的内腔、釉层和非字符串名称，正常作品仍可打开', async () => {

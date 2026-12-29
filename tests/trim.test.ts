@@ -19,5 +19,6 @@ it('刻刀深度随时间增加，提拉后仍有安全壁厚', () => {
   const deep = carve(start, 0.5, 5)
   expect(deep.grooves[N / 2]).toBeGreaterThan(light.grooves[N / 2])
   const pulled = shape(deep, { at: 0.6, radial: 0.4, vertical: 16 }).clay
-  for (let i = 0; i <= N; i++) expect(pulled.wall[i] - pulled.grooves[i]).toBeGreaterThanOrEqual(MIN_WALL - 1e-8)
+  for (let i = 0; i <= N; i++)
+    expect(pulled.wall[i] - pulled.grooves[i]).toBeGreaterThanOrEqual(MIN_WALL - 1e-8)
 })

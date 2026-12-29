@@ -1,4 +1,12 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, ShaderMaterial, Vector3 } from 'three'
+import {
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  RGBAFormat,
+  ShaderMaterial,
+  Vector3,
+} from 'three'
 import type { Clay } from '../model/clay'
 
 // One tileable field shared by wood, brushed metal and clay. Mipmaps
@@ -19,7 +27,7 @@ export function grainField(size = 512) {
   return tex
 }
 
-export const objectVertex = /* glsl */`
+export const objectVertex = /* glsl */ `
 varying vec3 local, world, n;
 varying vec2 st;
 #ifdef CLAY
@@ -38,7 +46,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(world,1.);
 }`
 
-const clayFragment = /* glsl */`
+const clayFragment = /* glsl */ `
 uniform sampler2D grain, glaze;
 uniform float painted, fired, glow;
 uniform float height, dry, body;
@@ -131,8 +139,20 @@ void main() {
 export class ClayMaterial extends ShaderMaterial {
   constructor(grain: DataTexture) {
     super({
-      uniforms: { body: {value:0}, glow: { value: -1 }, glaze: { value: null }, painted: { value: 0 }, fired: { value: 0 }, dry: { value: 0 }, grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
-      defines: {CLAY: 1}, vertexShader: objectVertex, fragmentShader: clayFragment,
+      uniforms: {
+        body: { value: 0 },
+        glow: { value: -1 },
+        glaze: { value: null },
+        painted: { value: 0 },
+        fired: { value: 0 },
+        dry: { value: 0 },
+        grain: { value: grain },
+        eye: { value: new Vector3() },
+        height: { value: 1 },
+      },
+      defines: { CLAY: 1 },
+      vertexShader: objectVertex,
+      fragmentShader: clayFragment,
     })
   }
   update(c: Clay) {

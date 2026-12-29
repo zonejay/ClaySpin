@@ -15,9 +15,13 @@ function inlineLicenses(): Plugin {
       handler(_, bundle) {
         const html = bundle['index.html']
         const notices = bundle[license.fileName]
-        if (html?.type !== 'asset' || notices?.type !== 'asset') this.error('Missing HTML or third-party licenses')
+        if (html?.type !== 'asset' || notices?.type !== 'asset')
+          this.error('Missing HTML or third-party licenses')
         const escaped = String(notices.source).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-        html.source = String(html.source).replace('</body>', () => '<template id="licenses">' + escaped + '</template></body>')
+        html.source = String(html.source).replace(
+          '</body>',
+          () => '<template id="licenses">' + escaped + '</template></body>',
+        )
         delete bundle[license.fileName]
       },
     },
@@ -28,14 +32,21 @@ export default defineConfig(({ mode }) => ({
   plugins: [vue(), ...(mode === 'portable' ? [viteSingleFile(), inlineLicenses()] : [])],
   base: './',
   server: { host: '0.0.0.0', port: Number(process.env.PORT) || 5173, strictPort: true },
-  build: mode === 'portable' ? { outDir: 'portable', license } : {
-    license,
-    rolldownOptions: {
-      output: { codeSplitting: { groups: [
-        { name: 'three-core', test: /three\.core\.js/ },
-        { name: 'three-renderer', test: /three\.module\.js/ },
-      ] } },
-    },
-  },
+  build:
+    mode === 'portable'
+      ? { outDir: 'portable', license }
+      : {
+          license,
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                groups: [
+                  { name: 'three-core', test: /three\.core\.js/ },
+                  { name: 'three-renderer', test: /three\.module\.js/ },
+                ],
+              },
+            },
+          },
+        },
   test: { include: ['tests/**/*.test.ts'] },
 }))

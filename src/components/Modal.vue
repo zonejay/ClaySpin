@@ -12,7 +12,7 @@ onMounted(() => dialog.value!.showModal())
     <div class="modal paper">
       <div class="modal-title">
         <h2>{{ title }}</h2>
-        <button aria-label="关闭" @click="$emit('close')"><X/></button>
+        <button aria-label="关闭" @click="$emit('close')"><X /></button>
       </div>
       <slot />
     </div>

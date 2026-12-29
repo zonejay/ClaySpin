@@ -13,16 +13,17 @@ export interface Contact extends Point {
 
 export function displacement(start: Contact, p: Point) {
   if (start.pitch > 1.18 && start.center) {
-    const { x,y } = start.center
-    const radial = Math.hypot(p.x-x,p.y-y) - Math.hypot(start.x-x,start.y-y)
-    return { radial: radial/start.scale, vertical: 0, at: start.at }
+    const { x, y } = start.center
+    const radial = Math.hypot(p.x - x, p.y - y) - Math.hypot(start.x - x, start.y - y)
+    return { radial: radial / start.scale, vertical: 0, at: start.at }
   }
   const dx = (p.x - start.x) * start.side
   const dy = start.y - p.y
   // Forgive a little lateral motion on a vertical pull and vice versa.
-  const radial = Math.sign(dx) * Math.max(0, Math.abs(dx) - 0.09 * Math.abs(dy)) / start.scale
-  const vertical = Math.sign(dy) * Math.max(0, Math.abs(dy) - 0.08 * Math.abs(dx))
-    / (start.scale * Math.max(0.7, Math.cos(start.pitch)))
+  const radial = (Math.sign(dx) * Math.max(0, Math.abs(dx) - 0.09 * Math.abs(dy))) / start.scale
+  const vertical =
+    (Math.sign(dy) * Math.max(0, Math.abs(dy) - 0.08 * Math.abs(dx))) /
+    (start.scale * Math.max(0.7, Math.cos(start.pitch)))
   return { radial, vertical, at: start.at }
 }
 
@@ -38,7 +39,10 @@ export class Controls {
   private grip?: Contact
   private abort = new AbortController()
 
-  constructor(private studio: Studio, private actions: Callbacks) {
+  constructor(
+    private studio: Studio,
+    private actions: Callbacks,
+  ) {
     const canvas = studio.canvas
     const options = { signal: this.abort.signal }
     canvas.addEventListener('pointerdown', this.down, options)
@@ -46,10 +50,14 @@ export class Controls {
     canvas.addEventListener('pointerup', this.up, options)
     canvas.addEventListener('pointercancel', this.up, options)
     canvas.addEventListener('lostpointercapture', this.up, options)
-    canvas.addEventListener('wheel', e => {
-      e.preventDefault()
-      if (!this.grip) studio.orbit(0, 0, Math.exp(-clamp(e.deltaY, -180, 180) * 0.0017))
-    }, { ...options, passive: false })
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault()
+        if (!this.grip) studio.orbit(0, 0, Math.exp(-clamp(e.deltaY, -180, 180) * 0.0017))
+      },
+      { ...options, passive: false },
+    )
     window.addEventListener('blur', this.clear, options)
     document.addEventListener('visibilitychange', this.clear, options)
   }
@@ -64,11 +72,10 @@ export class Controls {
     let hit = studio.pick(p)
     if (!hit) {
       // Enlarge only the initial acquisition region, never a brush stroke.
-      hit = studio.pick({ x: p.x - side * margin, y: p.y })
-        ?? studio.pick({ x: p.x, y: p.y + margin })
+      hit = studio.pick({ x: p.x - side * margin, y: p.y }) ?? studio.pick({ x: p.x, y: p.y + margin })
     }
-    const center = Math.abs(p.x - top.x) < 2.05 * scale + margin
-      && Math.abs(p.y - top.y) < scale * 1.1 + margin
+    const center =
+      Math.abs(p.x - top.x) < 2.05 * scale + margin && Math.abs(p.y - top.y) < scale * 1.1 + margin
     if (!hit && !(clay.opening < 1 && center)) return
     const at = hit ? clamp(hit.point.y / clay.height) : 1
     const belowTop = clay.opening < 1 && !center && at < 0.55
@@ -105,8 +112,8 @@ export class Controls {
       this.actions.move(this.grip, p)
       return
     }
-    const other = [...this.pointers.values()].find(q => q !== p)
-    const distance = (q: Point) => other ? Math.max(12, Math.hypot(q.x - other.x, q.y - other.y)) : 1
+    const other = [...this.pointers.values()].find((q) => q !== p)
+    const distance = (q: Point) => (other ? Math.max(12, Math.hypot(q.x - other.x, q.y - other.y)) : 1)
     const gain = other ? 0.5 : 1
     this.studio.orbit((p.x - prev.x) * gain, (p.y - prev.y) * gain, distance(p) / distance(prev))
   }

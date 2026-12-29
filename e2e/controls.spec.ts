@@ -1,20 +1,20 @@
 import { expect, test } from '@playwright/test'
 
-test.use({ viewport: {width: 1000, height: 650} })
+test.use({ viewport: { width: 1000, height: 650 } })
 test('锁定塑形、越界拖动、窗口失焦、恢复与暂停时只编辑局部釉面', async ({ page }) => {
-  const button = (name:string) => page.getByRole('button',{name,exact:true})
-  const click = (name:string) => button(name).click({timeout:12000})
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const click = (name: string) => button(name).click({ timeout: 12000 })
   const size = () => page.locator('output').textContent()
   const motion = async (x: number, y: number, endX: number, endY: number) => {
-    await page.mouse.move(x,y)
+    await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(endX,endY,{steps:3})
+    await page.mouse.move(endX, endY, { steps: 3 })
   }
   await page.goto('/')
   await click('暂停转盘')
   await click('关闭声音')
   await click('跳过引导')
-  await motion(500,265,500,387)
+  await motion(500, 265, 500, 387)
   await page.mouse.up()
   await expect(button('修坯')).toBeEnabled()
   await page.waitForTimeout(750)
@@ -23,12 +23,12 @@ test('锁定塑形、越界拖动、窗口失焦、恢复与暂停时只编辑�
   const path = () => page.locator('.outline g').getAttribute('transform')
   const camera = await path()
   const before = await size()
-  await motion(617,264,798,264)
+  await motion(617, 264, 798, 264)
   const stretched = await size()
   expect(stretched).not.toEqual(before)
   expect(await path()).toBe(camera)
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
-  await page.mouse.move(920,447)
+  await page.mouse.move(920, 447)
   await page.mouse.up()
   expect(await size()).toBe(stretched)
   await click('撤销')
@@ -47,24 +47,27 @@ test('锁定塑形、越界拖动、窗口失焦、恢复与暂停时只编辑�
   await click('笔刷')
   await click('靛蓝')
   // Inspect the persisted texture without importing app code or seeding data.
-  const bluePixels = () => page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('clayspin')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    try {
-      return await new Promise<number>((resolve, reject) => {
-        const request = database.transaction('session').objectStore('session').get('draft')
-        request.onsuccess = () => {
-          const layer = request.result.piece.layer as Uint8Array
-          resolve(layer.filter(pixel => pixel === 3).length / layer.length)
-        }
+  const bluePixels = () =>
+    page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('clayspin')
+        request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
-    } finally { database.close() }
-  })
-  await motion(489,333,538,364)
+      try {
+        return await new Promise<number>((resolve, reject) => {
+          const request = database.transaction('session').objectStore('session').get('draft')
+          request.onsuccess = () => {
+            const layer = request.result.piece.layer as Uint8Array
+            resolve(layer.filter((pixel) => pixel === 3).length / layer.length)
+          }
+          request.onerror = () => reject(request.error)
+        })
+      } finally {
+        database.close()
+      }
+    })
+  await motion(489, 333, 538, 364)
   await page.mouse.up()
   await expect(button('撤销')).toBeEnabled()
   await expect.poll(bluePixels).toBeGreaterThan(0)

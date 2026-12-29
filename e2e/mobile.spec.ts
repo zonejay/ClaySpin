@@ -1,40 +1,40 @@
 import { expect, test } from '@playwright/test'
 
-test.use({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1})
-test('手机触屏自由创作，草稿恢复、双指操作、保存与下一件',async ({page},info) => {
-  const errors:string[] = []
-  page.on('pageerror',error => errors.push(error.message))
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 })
+test('手机触屏自由创作，草稿恢复、双指操作、保存与下一件', async ({ page }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
   const client = await page.context().newCDPSession(page)
-  const touch = (type:'touchStart'|'touchMove'|'touchEnd'|'touchCancel',...points:number[][]) =>
-    client.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))})
-  async function drag(x:number,y:number,dx:number,dy:number) {
-    await touch('touchStart',[x,y])
-    for (let i=1;i<=6;i++) await touch('touchMove',[x+dx*i/6,y+dy*i/6])
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', ...points: number[][]) =>
+    client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
+  async function drag(x: number, y: number, dx: number, dy: number) {
+    await touch('touchStart', [x, y])
+    for (let i = 1; i <= 6; i++) await touch('touchMove', [x + (dx * i) / 6, y + (dy * i) / 6])
     await touch('touchEnd')
     await page.waitForTimeout(640)
   }
-  const shot = (name:string) => page.screenshot({path:info.outputPath(name+'.png')})
-  const button = (name:string) => page.getByRole('button',{name,exact:true})
-  const tap = (name:string) => button(name).tap({timeout:15000})
+  const shot = (name: string) => page.screenshot({ path: info.outputPath(name + '.png') })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const tap = (name: string) => button(name).tap({ timeout: 15000 })
   await page.goto('/')
   await expect(button('切换委托')).toBeVisible()
   await page.waitForLoadState('networkidle')
   await shot('mobile')
   await tap('切换委托')
-  await page.getByText('自由创作',{exact:true}).tap()
-  await drag(195,358,0,115)
+  await page.getByText('自由创作', { exact: true }).tap()
+  await drag(195, 358, 0, 115)
   await expect(button('修坯')).toBeEnabled()
-  await drag(317,385,-4,-95)
+  await drag(317, 385, -4, -95)
   await shot('pulled')
   const size = (await page.locator('output').textContent())!
   expect(parseFloat(size.split(' ')[1])).toBeGreaterThan(8)
   await page.reload()
   await expect(page.locator('output')).toHaveText(size)
-  await touch('touchStart',[295,394])
-  await touch('touchMove',[276,396])
-  await touch('touchStart',[276,396],[116,406])
+  await touch('touchStart', [295, 394])
+  await touch('touchMove', [276, 396])
+  await touch('touchStart', [276, 396], [116, 406])
   const pinched = (await page.locator('output').textContent())!
-  await touch('touchMove',[308,428],[97,425])
+  await touch('touchMove', [308, 428], [97, 425])
   await touch('touchEnd')
   await expect(page.locator('output')).toHaveText(pinched)
   await tap('回正')
@@ -43,7 +43,7 @@ test('手机触屏自由创作，草稿恢复、双指操作、保存与下一�
   await tap('定型')
   await expect(button('笔刷')).toBeVisible()
   await tap('青瓷绿')
-  await drag(282,369,-5,173)
+  await drag(282, 369, -5, 173)
   await shot('glaze')
   await tap('入窑')
   await tap('跳过')
@@ -57,6 +57,6 @@ test('手机触屏自由创作，草稿恢复、双指操作、保存与下一�
   await expect(button('修坯')).toBeDisabled()
   await expect(page.locator('.coins')).toHaveText('0')
   await tap('作品架')
-  await expect(page.getByText('青池',{exact:true})).toBeVisible()
+  await expect(page.getByText('青池', { exact: true })).toBeVisible()
   expect(errors).toEqual([])
 })

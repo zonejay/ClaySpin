@@ -2,9 +2,16 @@
 export class History<T> {
   private past: T[] = []
   private future: T[] = []
-  constructor(public current: T, private readonly capacity = 50) {}
-  get canUndo() { return this.past.length > 0 }
-  get canRedo() { return this.future.length > 0 }
+  constructor(
+    public current: T,
+    private readonly capacity = 50,
+  ) {}
+  get canUndo() {
+    return this.past.length > 0
+  }
+  get canRedo() {
+    return this.future.length > 0
+  }
   commit(next: T) {
     if (next === this.current) return
     this.past.push(this.current)

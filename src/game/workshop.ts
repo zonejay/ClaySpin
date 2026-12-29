@@ -20,7 +20,7 @@ import { carve, sponge } from '../model/trim'
 import { newPiece, type Piece, type Stage, type TrimTool } from './piece'
 
 export function useWorkshop() {
-  const canvas = useTemplateRef<HTMLCanvasElement>("canvas")
+  const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
   const failed = ref(false)
   const decorated = ref(false)
   const canDecorate = ref(false)
@@ -33,17 +33,18 @@ export function useWorkshop() {
   const spinning = ref(true)
   const contact = shallowRef<Point>()
   const limited = ref(false)
-  const hint = ref(preference('guide',true))
+  const hint = ref(preference('guide', true))
   const helping = ref(false)
   const caption = ref(200)
   const touching = ref(false)
   function guide(on: boolean) {
     hint.value = on
-    remember('guide',on)
+    remember('guide', on)
     helping.value = false
   }
   const anchor = ref(340)
-  const past = ref(false), future = ref(false)
+  const past = ref(false),
+    future = ref(false)
   const work = shallowRef(newPiece())
   const choosingClay = ref(false)
   function changeClay(body: Body) {
@@ -56,8 +57,11 @@ export function useWorkshop() {
   const order = computed(() => findOrder(work.value.orderId))
   const sound = new WorkshopSound()
   const audible = ref(sound.enabled)
-  const motor = () => sound.turn(spinning.value && ['throw','trim','glaze'].includes(stage.value))
-  const unlock = () => { sound.unlock(); motor() }
+  const motor = () => sound.turn(spinning.value && ['throw', 'trim', 'glaze'].includes(stage.value))
+  const unlock = () => {
+    sound.unlock()
+    motor()
+  }
   function toggleAudio() {
     sound.toggle()
     audible.value = sound.enabled
@@ -70,24 +74,27 @@ export function useWorkshop() {
   const pinned = ref('')
   function pin(id: string) {
     pinned.value = pinned.value === id ? '' : id
-    try { localStorage.setItem('clayspin:display',pinned.value) }
-    catch { collection.toast('工作台布置仅在本页保留。') }
+    try {
+      localStorage.setItem('clayspin:display', pinned.value)
+    } catch {
+      collection.toast('工作台布置仅在本页保留。')
+    }
   }
-  watch([pinned,collection.gallery], () => {
-    studio.replica.place(collection.gallery.value.find(a => a.piece.id === pinned.value)?.piece)
+  watch([pinned, collection.gallery], () => {
+    studio.replica.place(collection.gallery.value.find((a) => a.piece.id === pinned.value)?.piece)
     studio.invalidate()
   })
   const visiting = ref(false)
   const ready = ref(false)
-  const saved = computed(() => collection.gallery.value.find(a => a.piece.id === work.value.id))
+  const saved = computed(() => collection.gallery.value.find((a) => a.piece.id === work.value.id))
   const title = computed(() => name.value.trim() || order.value?.title || '无题')
-  let previous: {draft: Draft; history: History<Piece>; color: Pigment} | undefined
+  let previous: { draft: Draft; history: History<Piece>; color: Pigment } | undefined
 
   function snapshot(): Draft {
-    return {version: 1, piece: work.value, name: name.value, stage: stage.value}
+    return { version: 1, piece: work.value, name: name.value, stage: stage.value }
   }
 
-  watch([work,stage,name], () => {
+  watch([work, stage, name], () => {
     if (ready.value && !visiting.value) collection.persist(snapshot())
   })
 
@@ -126,7 +133,12 @@ export function useWorkshop() {
     previous = undefined
     visiting.value = false
     restart('free')
-    history = new History({ ...history.current, clay: piece.clay, body: piece.body, layer: piece.layer.slice() })
+    history = new History({
+      ...history.current,
+      clay: piece.clay,
+      body: piece.body,
+      layer: piece.layer.slice(),
+    })
     show(history.current)
     collection.toast('已复制为自由新作，可以继续拉坯。')
   }
@@ -142,38 +154,47 @@ export function useWorkshop() {
       return collection.save(saved.value, true)
     }
     sound.effect('collect')
-    const thumbnail = portrait(studio,work.value.clay,320).toDataURL('image/webp',0.9)
-    return collection.save({ ...snapshot(), stage: 'admire', thumbnail, name: title.value,
-      savedAt: Date.now(), delivered: false }, deliver)
+    const thumbnail = portrait(studio, work.value.clay, 320).toDataURL('image/webp', 0.9)
+    return collection.save(
+      { ...snapshot(), stage: 'admire', thumbnail, name: title.value, savedAt: Date.now(), delivered: false },
+      deliver,
+    )
   }
 
   function model() {
-    try { downloadStl(studio.clay.geometry,title.value) }
-    catch { collection.toast('无法导出封闭网格，请试试导出图片。') }
+    try {
+      downloadStl(studio.clay.geometry, title.value)
+    } catch {
+      collection.toast('无法导出封闭网格，请试试导出图片。')
+    }
   }
 
-  function download() { downloadPortrait(studio, work.value.clay, title.value) }
+  function download() {
+    downloadPortrait(studio, work.value.clay, title.value)
+  }
 
   function nextOrder() {
-    const i = orders.findIndex(o => o.id === work.value.orderId)
-    restart(i < 0 ? 'free' : orders[(i+1) % orders.length].id)
+    const i = orders.findIndex((o) => o.id === work.value.orderId)
+    restart(i < 0 ? 'free' : orders[(i + 1) % orders.length].id)
   }
 
   const outline = ref(false)
-  const projection = shallowRef<Projection>({x:0, y:0, scale:1, pitch:0})
+  const projection = shallowRef<Projection>({ x: 0, y: 0, scale: 1, pitch: 0 })
   const painter = usePainter(work)
   const hasGlaze = computed(() => work.value.layer.some(Boolean))
-  const message = computed(() => guidance(work.value,stage.value,trimTool.value,painter.paintTool.value))
+  const message = computed(() => guidance(work.value, stage.value, trimTool.value, painter.paintTool.value))
   const choosing = ref(false)
   const pending = ref<OrderId>()
   const measures = ref(true)
-  const showOutline = computed(() => outline.value && order.value && ['throw','trim'].includes(stage.value))
+  const showOutline = computed(() => outline.value && order.value && ['throw', 'trim'].includes(stage.value))
 
   function fit() {
     const guide = showOutline.value ? order.value : undefined
     studio.fitClay(work.value.clay, false, guide?.height, guide?.diameter)
   }
-  watch(showOutline, () => { if (['throw','trim'].includes(stage.value)) fit() })
+  watch(showOutline, () => {
+    if (['throw', 'trim'].includes(stage.value)) fit()
+  })
 
   function choose(id: OrderId) {
     choosing.value = false
@@ -188,14 +209,15 @@ export function useWorkshop() {
     const goal = order.value
     advice.value = goal && piece.clay.opening === 1 ? compare(piece.clay, goal).advice : ''
   }
-  const result = computed(() => stage.value === 'admire' ? score(work.value) : null)
+  const result = computed(() => (stage.value === 'admire' ? score(work.value) : null))
   let history = new History(work.value)
   let studio: Studio
   let controls: Controls
   let changed = false
   let preview = work.value
   let knife: Contact | undefined
-  let knifeAge = 0, lastAt = 0
+  let knifeAge = 0,
+    lastAt = 0
   const heat = ref(0)
   let elapsed = 0
 
@@ -211,7 +233,7 @@ export function useWorkshop() {
       guide(false)
     }
     stage.value = next
-    const mode = next === 'admire' ? 'admire' : (next === 'kiln' || next === 'reveal') ? 'kiln' : 'wheel'
+    const mode = next === 'admire' ? 'admire' : next === 'kiln' || next === 'reveal' ? 'kiln' : 'wheel'
     studio.present(work.value.clay, mode, work.value.orderId)
     decorated.value = canDecorate.value = studio.decoration.children.length > 0
     if (next === 'throw' || next === 'trim') fit()
@@ -221,8 +243,8 @@ export function useWorkshop() {
       history = new History(work.value)
       past.value = future.value = false
     }
-    studio.clay.material.uniforms.painted.value = ['glaze','kiln','reveal','admire'].includes(next) ? 1 : 0
-    studio.clay.material.uniforms.dry.value = ['throw','trim','bisque'].includes(next) ? 0 : 1
+    studio.clay.material.uniforms.painted.value = ['glaze', 'kiln', 'reveal', 'admire'].includes(next) ? 1 : 0
+    studio.clay.material.uniforms.dry.value = ['throw', 'trim', 'bisque'].includes(next) ? 0 : 1
     studio.invalidate()
   }
 
@@ -258,8 +280,8 @@ export function useWorkshop() {
     } else {
       preview = { ...work.value, clay: carve(c, grip.at, knifeAge) }
       const r = sample(c.radius, grip.at)
-      const x = clamp((grip.x - studio.project(0,0).x) / grip.scale, -r, r)
-      studio.effects.chip(x, grip.at * c.height, Math.sqrt(Math.max(0, r*r - x*x)))
+      const x = clamp((grip.x - studio.project(0, 0).x) / grip.scale, -r, r)
+      studio.effects.chip(x, grip.at * c.height, Math.sqrt(Math.max(0, r * r - x * x)))
     }
     changed = true
     studio.display(preview.clay)
@@ -269,7 +291,7 @@ export function useWorkshop() {
     controls.clear()
     const piece = work.value
     const layer = flow(piece.layer, piece.clay)
-    if (piece.layer.every((v,i) => v===layer[i])) {
+    if (piece.layer.every((v, i) => v === layer[i])) {
       collection.toast('釉色已到底足，试试先画一条不同色的色带。')
       return
     }
@@ -303,11 +325,14 @@ export function useWorkshop() {
     show(history.undo())
     if (work.value.clay.opening < 1) enter('throw')
   }
-  function redo() { controls.clear(); show(history.redo()) }
+  function redo() {
+    controls.clear()
+    show(history.redo())
+  }
   function reset() {
     controls.clear()
     enter('throw')
-    history.commit({ ...newPiece(work.value.orderId), body:work.value.body })
+    history.commit({ ...newPiece(work.value.orderId), body: work.value.body })
     show(history.current)
     view('home')
   }
@@ -322,8 +347,8 @@ export function useWorkshop() {
   }
 
   function keys(e: KeyboardEvent) {
-    if (document.querySelector("dialog[open]") || e.target instanceof HTMLInputElement) return
-    if (!['throw','trim','glaze'].includes(stage.value)) return
+    if (document.querySelector('dialog[open]') || e.target instanceof HTMLInputElement) return
+    if (!['throw', 'trim', 'glaze'].includes(stage.value)) return
     if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
       e.preventDefault()
       if (e.shiftKey || e.key.toLowerCase() === 'y') redo()
@@ -339,7 +364,7 @@ export function useWorkshop() {
     controls = new Controls(studio, {
       clay: () => work.value.clay,
       start(p) {
-        if (!['throw','trim','glaze'].includes(stage.value)) return false
+        if (!['throw', 'trim', 'glaze'].includes(stage.value)) return false
         contact.value = p
         touching.value = p.touch
         changed = limited.value = false
@@ -364,7 +389,7 @@ export function useWorkshop() {
       move(grip, p) {
         if (grip.belowTop) return
         const prev = contact.value ?? grip
-        sound.rub(Math.hypot(p.x - prev.x,p.y - prev.y), !!knife)
+        sound.rub(Math.hypot(p.x - prev.x, p.y - prev.y), !!knife)
         contact.value = p
         if (stage.value === 'glaze') {
           draw(painter.draw(studio, grip, p))
@@ -381,10 +406,12 @@ export function useWorkshop() {
           if (depth <= 0 && !changed) return
           preview = { ...work.value, clay: press(c, depth) }
         } else {
-          const motion = displacement(grip,p)
+          const motion = displacement(grip, p)
           const result = shape(c, motion)
           limited.value = result.limited
-          preview = { ...work.value, clay: result.clay,
+          preview = {
+            ...work.value,
+            clay: result.clay,
             pulled: work.value.pulled || result.clay.height > c.height + 0.45,
             shaped: work.value.shaped || (grip.at > 0.78 && Math.abs(motion.radial) > 0.22),
           }
@@ -419,45 +446,122 @@ export function useWorkshop() {
         trim(knife, knife)
       }
       const current = projection.value
-      const base = studio.project(0,0)
-      if (current.scale !== studio.scale || current.y !== base.y || current.pitch !== studio.pitch || current.x !== base.x)
+      const base = studio.project(0, 0)
+      if (
+        current.scale !== studio.scale ||
+        current.y !== base.y ||
+        current.pitch !== studio.pitch ||
+        current.x !== base.x
+      )
         projection.value = { ...base, scale: studio.scale, pitch: studio.pitch }
       const c = preview.clay
       anchor.value = Math.round(studio.project(0, c.height).y)
-      const guideHeight = Math.max(c.height, showOutline.value ? order.value?.height ?? 0 : 0)
-      const r = c.opening ? c.radius[c.radius.length-1] : 0
-      const roof = studio.project(0,guideHeight,-r).y
-      caption.value = Math.max(innerWidth < 761 ? 131 : innerWidth < 1111 ? 80 : 88,
-        Math.round(roof - (c.opening ? 76 : 130)))
+      const guideHeight = Math.max(c.height, showOutline.value ? (order.value?.height ?? 0) : 0)
+      const r = c.opening ? c.radius[c.radius.length - 1] : 0
+      const roof = studio.project(0, guideHeight, -r).y
+      caption.value = Math.max(
+        innerWidth < 761 ? 131 : innerWidth < 1111 ? 80 : 88,
+        Math.round(roof - (c.opening ? 76 : 130)),
+      )
     }
     window.addEventListener('keydown', keys)
-    window.addEventListener('pointerdown',unlock,true)
-    window.addEventListener('keydown',unlock,true)
+    window.addEventListener('pointerdown', unlock, true)
+    window.addEventListener('keydown', unlock, true)
   }
 
   onMounted(async () => {
     try {
       init()
       const draft = await collection.load()
-      try { pinned.value = localStorage.getItem('clayspin:display') ?? '' }
-      catch { /* The shelf also works without persistent preferences. */ }
-      if (!canvas.value) { collection.close(); return }
+      try {
+        pinned.value = localStorage.getItem('clayspin:display') ?? ''
+      } catch {
+        /* The shelf also works without persistent preferences. */
+      }
+      if (!canvas.value) {
+        collection.close()
+        return
+      }
       if (draft) restore(draft)
       ready.value = true
+    } catch (error) {
+      console.error(error)
+      failed.value = true
     }
-    catch (error) { console.error(error); failed.value = true }
   })
   onUnmounted(() => {
     window.removeEventListener('keydown', keys)
-    window.removeEventListener('pointerdown',unlock,true)
-    window.removeEventListener('keydown',unlock,true)
+    window.removeEventListener('pointerdown', unlock, true)
+    window.removeEventListener('keydown', unlock, true)
     sound.dispose()
     controls?.dispose()
     studio?.dispose()
     collection.close()
   })
 
-  return { hasGlaze, pinned, pin, choosingClay, changeClay, decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
-    runGlaze, download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
-    toggleWheel, view, undo, redo, reset }
+  return {
+    hasGlaze,
+    pinned,
+    pin,
+    choosingClay,
+    changeClay,
+    decorated,
+    canDecorate,
+    toggleDecoration,
+    guide,
+    touching,
+    caption,
+    message,
+    helping,
+    audible,
+    toggleAudio,
+    ...collection,
+    name,
+    shelf,
+    visiting,
+    ready,
+    saved,
+    title,
+    openArt,
+    leaveArt,
+    duplicate,
+    collect,
+    runGlaze,
+    download,
+    model,
+    nextOrder,
+    advice,
+    result,
+    order,
+    choosing,
+    pending,
+    choose,
+    outline,
+    showOutline,
+    measures,
+    projection,
+    ...painter,
+    restart,
+    heat,
+    skip,
+    stage,
+    enter,
+    cut,
+    trimTool,
+    failed,
+    work,
+    dims,
+    contact,
+    spinning,
+    limited,
+    past,
+    future,
+    anchor,
+    hint,
+    toggleWheel,
+    view,
+    undo,
+    redo,
+    reset,
+  }
 }

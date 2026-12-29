@@ -1,16 +1,32 @@
 import {
-  CylinderGeometry, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  Object3D, OctahedronGeometry, Vector3, type Scene,
+  CylinderGeometry,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  OctahedronGeometry,
+  Vector3,
+  type Scene,
 } from 'three'
 import { clamp, smooth } from '../model/clay'
 
 export class TrimEffects {
-  private wire = new Mesh(new CylinderGeometry(0.022, 0.022, 1, 8), new MeshBasicMaterial({ color: '#fff1c6' }))
-  private crumbs = new InstancedMesh(new OctahedronGeometry(1), new MeshStandardMaterial({ color: '#d48b61' }), 36)
+  private wire = new Mesh(
+    new CylinderGeometry(0.022, 0.022, 1, 8),
+    new MeshBasicMaterial({ color: '#fff1c6' }),
+  )
+  private crumbs = new InstancedMesh(
+    new OctahedronGeometry(1),
+    new MeshStandardMaterial({ color: '#d48b61' }),
+    36,
+  )
   private timer = 1
   private object = new Object3D()
-  private particles = Array.from({length: 36}, () => ({
-    p: new Vector3(), v: new Vector3(), age: 2,
+  private particles = Array.from({ length: 36 }, () => ({
+    p: new Vector3(),
+    v: new Vector3(),
+    age: 2,
   }))
   private head = 0
   constructor(scene: Scene) {
@@ -34,7 +50,7 @@ export class TrimEffects {
   }
   clear() {
     this.wire.visible = this.crumbs.visible = false
-    this.particles.forEach(p => p.age = 2)
+    this.particles.forEach((p) => (p.age = 2))
   }
   update(dt: number) {
     if (!this.crumbs.visible && !this.wire.visible) return false

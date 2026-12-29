@@ -4,16 +4,30 @@ import type { OrderId } from '../game/orders'
 import { GlazeMap } from './paint'
 import { TrimEffects } from './effects'
 import {
-  DirectionalLight, HemisphereLight, InstancedMesh, Mesh, OrthographicCamera, Raycaster, Scene, Vector2,
-  Vector3, WebGLRenderer,
+  DirectionalLight,
+  HemisphereLight,
+  InstancedMesh,
+  Mesh,
+  OrthographicCamera,
+  Raycaster,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
 } from 'three'
 import { clamp, mix, type Clay } from '../model/clay'
 import { VesselGeometry } from '../model/vessel'
 import { makeBench } from './bench'
 import { ClayMaterial, grainField } from './material'
 
-export interface Point { x: number; y: number }
-export interface Projection extends Point { scale: number; pitch: number }
+export interface Point {
+  x: number
+  y: number
+}
+export interface Projection extends Point {
+  scale: number
+  pitch: number
+}
 export type View = 'front' | 'top' | 'home'
 const PITCH = 0.397
 
@@ -27,7 +41,7 @@ export class Studio {
   readonly grain = grainField()
   readonly bench = makeBench(this.scene, this.grain)
   readonly clay = new Mesh(new VesselGeometry(innerWidth < 650 ? 96 : 144), new ClayMaterial(this.grain))
-  readonly replica = new Display(this.grain,this.clay.material)
+  readonly replica = new Display(this.grain, this.clay.material)
   private ray = new Raycaster()
   private pointer = new Vector2()
   private center = 2.2
@@ -52,16 +66,21 @@ export class Studio {
   private speed = 1.18
   frozen = false
   onFrame?: (time: number, dt: number) => void
-  get scale() { return this.height * this.zoom / this.span }
+  get scale() {
+    return (this.height * this.zoom) / this.span
+  }
 
-  constructor(readonly canvas: HTMLCanvasElement, initial: Clay) {
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    initial: Clay,
+  ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true })
     const key = new DirectionalLight(0xffe3bb, 2.2)
     key.position.set(-8, 10, 4)
     const bounce = new DirectionalLight(0xffe7d7, 1.3)
     bounce.position.set(3, 4, -7)
     this.scene.add(new HemisphereLight(0xfff6e9, 0xbb8263, 1.38), key, bounce)
-    this.bench.wheel.add(this.clay,this.decoration)
+    this.bench.wheel.add(this.clay, this.decoration)
     this.bench.props.add(this.replica)
     this.clay.material.uniforms.glaze.value = this.glaze
     this.display(initial)
@@ -87,7 +106,8 @@ export class Studio {
 
   present(c: Clay, mode: 'kiln' | 'admire' | 'wheel', orderId: OrderId) {
     const { metal, fixed, plinth, board, stand } = this.bench
-    const kiln = mode === 'kiln', finished = mode === 'admire'
+    const kiln = mode === 'kiln',
+      finished = mode === 'admire'
     metal.visible = fixed.visible = !kiln && !finished
     board.visible = this.bench.props.visible = this.bench.fascia.visible = !kiln
     plinth.visible = finished
@@ -104,7 +124,7 @@ export class Studio {
       this.decoration.rotation.y = -this.bench.wheel.rotation.y
       this.updateCamera()
     }
-    if (finished && this.decoration.arrange(orderId,c) && orderId === 'vase') {
+    if (finished && this.decoration.arrange(orderId, c) && orderId === 'vase') {
       this.focus += 2.1
       this.subjectHeight += 5.9
       this.fit = Math.max(this.fit, this.subjectHeight * 1.62)
@@ -119,7 +139,10 @@ export class Studio {
     this.focus = height * 0.5
     this.minWidth = Math.max(13.8, targetWidth * 1.24, Math.max(...c.radius) * 2.65)
     this.fit = Math.max(20.6, height * 1.75)
-    if (instant) { this.span = this.fit; this.center = this.focus }
+    if (instant) {
+      this.span = this.fit
+      this.center = this.focus
+    }
     this.dirty = true
   }
 
@@ -127,11 +150,15 @@ export class Studio {
     const narrow = this.width <= 760 && this.width < this.height
     const gap = Math.min(438, this.height * 0.64)
     const clearWidth = this.width > 760 ? this.width - (this.width < 1000 ? 220 : 300) : this.width
-    const clearHeight = narrow ? (this.height - gap) : this.height * 0.74
+    const clearHeight = narrow ? this.height - gap : this.height * 0.74
     const extent = this.subjectHeight * Math.cos(this.pitch) + this.diameter * Math.sin(this.pitch)
-    return Math.max(this.fit, this.minWidth * this.height / this.width,
-      this.diameter * this.height / clearWidth, extent * this.height / clearHeight,
-      narrow ? (this.subjectHeight + 2.9) * this.height / (this.height - gap) : 0)
+    return Math.max(
+      this.fit,
+      (this.minWidth * this.height) / this.width,
+      (this.diameter * this.height) / clearWidth,
+      (extent * this.height) / clearHeight,
+      narrow ? ((this.subjectHeight + 2.9) * this.height) / (this.height - gap) : 0,
+    )
   }
 
   private layout() {
@@ -174,13 +201,15 @@ export class Studio {
   }
 
   project(x: number, y: number, z = 0) {
-    return { x: this.width / 2 + x * this.scale,
-      y: this.height / 2 - ((y - this.center) * Math.cos(this.pitch) - z * Math.sin(this.pitch)) * this.scale }
+    return {
+      x: this.width / 2 + x * this.scale,
+      y: this.height / 2 - ((y - this.center) * Math.cos(this.pitch) - z * Math.sin(this.pitch)) * this.scale,
+    }
   }
 
   pick(p: Point) {
     this.clay.updateWorldMatrix(true, false)
-    this.pointer.set(2 * p.x / this.width - 1, 1 - 2 * p.y / this.height)
+    this.pointer.set((2 * p.x) / this.width - 1, 1 - (2 * p.y) / this.height)
     this.ray.setFromCamera(this.pointer, this.camera)
     return this.ray.intersectObject(this.clay, false)[0]
   }
@@ -205,7 +234,10 @@ export class Studio {
     }
     this.last = time
     const desired = this.framing
-    if (!this.frozen && (Math.abs(this.center - this.focus) > 0.001 || Math.abs(this.span - desired) > 0.001)) {
+    if (
+      !this.frozen &&
+      (Math.abs(this.center - this.focus) > 0.001 || Math.abs(this.span - desired) > 0.001)
+    ) {
       const t = 1 - Math.exp(-dt * 9)
       this.span = mix(this.span, desired, t)
       this.center = mix(this.center, this.focus, t)
@@ -226,13 +258,15 @@ export class Studio {
     this.dirty = false
   }
 
-  invalidate() { this.dirty = true }
+  invalidate() {
+    this.dirty = true
+  }
 
   dispose() {
     this.resize.disconnect()
     cancelAnimationFrame(this.frame)
     document.removeEventListener('visibilitychange', this.visibility)
-    this.scene.traverse(obj => {
+    this.scene.traverse((obj) => {
       if (obj instanceof Mesh) {
         obj.geometry.dispose()
         if (obj instanceof InstancedMesh) obj.dispose()

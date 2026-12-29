@@ -20,23 +20,38 @@ export class VesselGeometry extends BufferGeometry {
   constructor(readonly segments = 128) {
     super()
     this.stride = segments + 1
-    this.sine = Float64Array.from({ length: this.stride }, (_, i) => Math.sin((i % segments) * 2 * Math.PI / segments))
-    this.cosine = Float64Array.from({ length: this.stride }, (_, i) => Math.cos((i % segments) * 2 * Math.PI / segments))
+    this.sine = Float64Array.from({ length: this.stride }, (_, i) =>
+      Math.sin(((i % segments) * 2 * Math.PI) / segments),
+    )
+    this.cosine = Float64Array.from({ length: this.stride }, (_, i) =>
+      Math.cos(((i % segments) * 2 * Math.PI) / segments),
+    )
     const capacity = MAX_RINGS * this.stride + 2
-    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['surface', 3]] as const) {
+    for (const [name, size] of [
+      ['position', 3],
+      ['normal', 3],
+      ['uv', 2],
+      ['surface', 3],
+    ] as const) {
       this.setAttribute(name, new BufferAttribute(new Float32Array(capacity * size), size))
     }
     const idx = new Uint32Array(MAX_RINGS * segments * 6)
     let k = 0
     for (let i = 0; i < segments; i++) {
-      idx[k++] = 0; idx[k++] = i + 2; idx[k++] = i + 1
+      idx[k++] = 0
+      idx[k++] = i + 2
+      idx[k++] = i + 1
     }
     for (let r = 1; r < MAX_RINGS; r++) {
       for (let i = 0; i < segments; i++) {
         const a = 1 + (r - 1) * this.stride + i
         const b = a + this.stride
-        idx[k++] = a; idx[k++] = a + 1; idx[k++] = b
-        idx[k++] = b; idx[k++] = a + 1; idx[k++] = b + 1
+        idx[k++] = a
+        idx[k++] = a + 1
+        idx[k++] = b
+        idx[k++] = b
+        idx[k++] = a + 1
+        idx[k++] = b + 1
       }
     }
     const capped = (rings: number) => {
@@ -70,7 +85,7 @@ export class VesselGeometry extends BufferGeometry {
     const inside = Math.min(lip, (h - floor) * 0.25)
     const fillet = Math.min(0.28, (h - floor) * 0.18, inner(c, floorT) * 0.6)
     for (let i = 0; i < BEVEL; i++) {
-      const a = i / BEVEL * Math.PI / 2
+      const a = ((i / BEVEL) * Math.PI) / 2
       this.add(c.radius[0] - c.grooves[0] - foot * (1 - Math.sin(a)), foot * (1 - Math.cos(a)))
     }
     for (let i = 0; i <= N; i++) {
@@ -78,15 +93,15 @@ export class VesselGeometry extends BufferGeometry {
     }
     const shoulder = Math.min((rim - bore - lip - inside) * 0.65, 0.72 * (1 - c.opening))
     for (let i = 1; i <= BEVEL; i++) {
-      const a = i / BEVEL * Math.PI / 2
-      this.add(rim - lip * (1 - Math.cos(a)) - shoulder * i / BEVEL, h - lip + lip * Math.sin(a))
+      const a = ((i / BEVEL) * Math.PI) / 2
+      this.add(rim - lip * (1 - Math.cos(a)) - (shoulder * i) / BEVEL, h - lip + lip * Math.sin(a))
     }
     for (let i = 1; i <= TOP; i++) {
       this.add(mix(rim - lip - shoulder, c.opening ? bore + inside : rim * 0.055, i / TOP), h)
     }
     if (!c.opening) return
     for (let i = 1; i <= BEVEL; i++) {
-      const a = i / BEVEL * Math.PI / 2
+      const a = ((i / BEVEL) * Math.PI) / 2
       this.add(bore + inside * (1 - Math.sin(a)), h - inside * (1 - Math.cos(a)))
     }
     for (let i = 1; i <= N; i++) {
@@ -94,10 +109,10 @@ export class VesselGeometry extends BufferGeometry {
       this.add(boreAt(c, y), y)
     }
     for (let i = 1; i <= BEVEL; i++) {
-      const a = i / BEVEL * Math.PI / 2
+      const a = ((i / BEVEL) * Math.PI) / 2
       const y = floor + fillet * (1 - Math.sin(a))
-      const r = boreAt(c,y)
-      this.add(r - Math.min(fillet, r*0.76) * (1 - Math.cos(a)), y)
+      const r = boreAt(c, y)
+      this.add(r - Math.min(fillet, r * 0.76) * (1 - Math.cos(a)), y)
     }
   }
 
@@ -114,8 +129,10 @@ export class VesselGeometry extends BufferGeometry {
     uv.setXY(end, 0.5, floor / c.height)
     surface.setXYZ(end, c.opening, 0, 0)
     for (let j = 0; j < this.count; j++) {
-      const r = this.radii[j], y = this.heights[j]
-      const prev = Math.max(j - 1, 0), next = Math.min(this.count - 1, j + 1)
+      const r = this.radii[j],
+        y = this.heights[j]
+      const prev = Math.max(j - 1, 0),
+        next = Math.min(this.count - 1, j + 1)
       const dr = this.radii[next] - this.radii[prev]
       const dy = this.heights[next] - this.heights[prev]
       const len = Math.hypot(dr, dy) || 1
@@ -126,7 +143,7 @@ export class VesselGeometry extends BufferGeometry {
       for (let i = 0; i <= n; i++) {
         const k = 1 + j * stride + i
         position.setXYZ(k, r * this.sine[i], y, r * this.cosine[i])
-        normal.setXYZ(k, dy / len * this.sine[i], -dr / len, dy / len * this.cosine[i])
+        normal.setXYZ(k, (dy / len) * this.sine[i], -dr / len, (dy / len) * this.cosine[i])
         uv.setXY(k, i / n, t)
         surface.setXYZ(k, inward, groove, polish)
       }

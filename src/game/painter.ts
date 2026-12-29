@@ -22,7 +22,7 @@ export function usePainter(work: ShallowRef<Piece>) {
     const t = boundary.value
     const width = Math.round(sample(c.radius, t) * studio.scale * 2)
     const top = Math.round(studio.project(0, c.height * t).y)
-    const depth = Math.round(width * Math.sin(studio.pitch) / 2)
+    const depth = Math.round((width * Math.sin(studio.pitch)) / 2)
     if (width !== liquid.value.width || top !== liquid.value.top || depth !== liquid.value.depth)
       liquid.value = { top, width, depth }
   }
@@ -38,12 +38,19 @@ export function usePainter(work: ShallowRef<Piece>) {
   function draw(studio: Studio, grip: Contact, p: Point) {
     const c = work.value.clay
     if (paintTool.value === 'dip') {
-      boundary.value = clamp(level + (grip.y - p.y) / (grip.scale * c.height * Math.max(0.4, Math.cos(grip.pitch))), foot(c.height), 1)
+      boundary.value = clamp(
+        level + (grip.y - p.y) / (grip.scale * c.height * Math.max(0.4, Math.cos(grip.pitch))),
+        foot(c.height),
+        1,
+      )
       layer = dip(work.value.layer, c.height, boundary.value, color.value)
     } else {
       const hit = paintHit(studio, p)
       angle = studio.bench.wheel.rotation.y
-      if (!hit) { last = undefined; return }
+      if (!hit) {
+        last = undefined
+        return
+      }
       paint(layer, c, last ?? hit, hit, paintTool.value === 'erase' ? 0 : color.value)
       last = hit
     }
@@ -61,6 +68,9 @@ export function usePainter(work: ShallowRef<Piece>) {
     return layer
   }
 
-  function end() { active = false; last = undefined }
+  function end() {
+    active = false
+    last = undefined
+  }
   return { color, paintTool, liquid, begin, draw, tick, end }
 }
