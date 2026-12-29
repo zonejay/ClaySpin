@@ -19,7 +19,7 @@ import { usePainter } from './painter'
 import { carve, sponge } from '../model/trim'
 import { newPiece, type Piece, type Stage, type TrimTool } from './piece'
 
-export function useWorkshop() {
+export function useWorkshop(practice?: Piece) {
   const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
   const failed = ref(false)
   const decorated = ref(false)
@@ -53,7 +53,7 @@ export function useWorkshop() {
   const anchor = ref(340)
   const past = ref(false),
     future = ref(false)
-  const work = shallowRef(newPiece())
+  const work = shallowRef(practice ?? newPiece())
   const choosingClay = ref(false)
   function changeClay(body: Body) {
     choosingClay.value = false
@@ -489,6 +489,13 @@ export function useWorkshop() {
   onMounted(async () => {
     try {
       init()
+      // Practice strokes use the game controls and renderer, but never
+      // open the vault or replace a player's existing work in progress.
+      if (practice) {
+        measure(practice)
+        ready.value = true
+        return
+      }
       const draft = await collection.load()
       try {
         pinned.value = localStorage.getItem('clayspin:display') ?? ''

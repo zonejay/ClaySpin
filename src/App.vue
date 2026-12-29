@@ -45,8 +45,10 @@ import Outline from './components/Outline.vue'
 import { temperature } from './game/firing'
 import { glazes } from './model/glaze'
 import { useWorkshop } from './game/workshop'
+import type { Piece } from './game/piece'
 import './style.css'
 
+const props = defineProps<{ practice?: Piece }>()
 const cabinet = ref(false)
 const {
   hasGlaze,
@@ -119,7 +121,7 @@ const {
   undo,
   redo,
   reset,
-} = useWorkshop()
+} = useWorkshop(props.practice)
 </script>
 
 <template>
