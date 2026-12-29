@@ -275,8 +275,9 @@ export class Studio {
     // The fast layer's own timings cannot tell us that WebGL recovered.
     // Allow another trial on resize or when returning to the regular scene.
     if (working && (this.spinning || this.frozen)) {
-      if (!this.turning?.active) this.quality.sample(dt, this.supportsTurning)
-      else if (this.touchViewport) this.quality.sampleTouchPreview(dt)
+      if (!this.turning?.active)
+        this.quality.sample(dt, this.supportsTurning, this.touchViewport && this.frozen)
+      else if (this.touchViewport) this.quality.sampleTouchPreview(dt, this.frozen)
     }
     const desired = this.framing
     const fitting = !this.frozen && (this.center !== this.focus || this.span !== desired)
