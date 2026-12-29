@@ -49,7 +49,7 @@ export class Lathe {
     const p = this.profile
     p.update(c)
     this.piece = c
-    // Include the axis vertices of the base and floor triangle fans.
+    // Start on the axis under the foot.
     this.count = 1
     this.rows[0] ??= ring()
     for (let j = 0; j < p.count; j = p.next(j)) {
@@ -65,16 +65,8 @@ export class Lathe {
       a.groove = p.grooves[j] * 255 * (body === 1 ? 0.85 : 1.35)
       a.v = ((a.h + a.r * 0.55) * 256) / Math.PI
     }
-    const end = (this.rows[this.count] ??= ring())
-    this.count++
-    end.r = 0
-    end.h = p.heights[p.count - 1]
-    end.lat = 255 << 9
-    end.shift = 0
-    end.shade = 1 - c.opening * clamp((c.height - end.h) * 0.5, 0, 0.67)
-    end.mark = 0.5
-    end.groove = 0
-    end.v = (end.h * 256) / Math.PI
+    // A cap is flat even at the rim of its fan.
+    this.rows[this.count - 1].lat = 255 << 9
     return p.extent
   }
 
@@ -134,6 +126,37 @@ export class Lathe {
         u0 = u1
         yA = yB
         a = b
+      }
+      if (a.r > offset) this.floor(x, offset, z0, yA, s, a)
+    }
+  }
+
+  // Interpolating texture coordinates to the axis pinches the horizontal
+  // rings. Project the flat top or inner floor directly in polar coordinates.
+  private floor(x: number, offset: number, reach: number, origin: number, scale: number, ring: Ring) {
+    const start = Math.max(0, Math.ceil(origin - reach * scale - 0.5))
+    const end = Math.min(this.height, Math.ceil(origin + reach * scale - 0.5))
+    const { light, pixels, width, field, depth, phase } = this
+    const mirror = this.symmetry - x
+    const up = (255 << 9) * 4
+    const r = (light[up] - ring.groove) * ring.shade
+    const g = (light[up + 1] - ring.groove) * ring.shade
+    const b = (light[up + 2] - ring.groove) * ring.shade
+    const mark = (light[up + 3] * ring.mark * ring.shade) / 128
+    for (let y = start; y < end; y++) {
+      const z = (y + 0.5 - origin) / scale
+      if (z < depth[y]) continue
+      const radius = Math.sqrt(offset * offset + z * z)
+      const u = (Math.atan2(offset, z) * 512) / Math.PI
+      const line = ((((ring.h + radius * 0.55) * 256) / Math.PI) & 511) << 10
+      for (let side = 1; side >= -1; side -= 2) {
+        if (side < 0 && (mirror < 0 || mirror === x)) break
+        const k = 4 * (y * width + (side > 0 ? x : mirror))
+        const grain = field[line | ((4096 - phase + u * side) & 1023)] * mark
+        pixels[k] = r + grain
+        pixels[k + 1] = g + grain
+        pixels[k + 2] = b + grain
+        pixels[k + 3] = 255
       }
     }
   }

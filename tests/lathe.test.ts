@@ -104,3 +104,18 @@ it('转动时纹理移动，泥色切换、取消动作、奇偶宽度和整周�
     expect(draw(2 * Math.PI).every((v, i) => v === first[i])).toBe(true)
   }
 })
+
+it('俯视时杯底的同半径泥纹随转盘一起旋转', () => {
+  const first = render(open, Math.PI / 2)
+  const turned = render(open, Math.PI / 2, Math.PI / 2)
+  const { width, scale } = first
+  const x = Math.floor(first.x)
+  const y = Math.floor(first.y)
+  const differences: number[] = []
+  for (let d = 1; d < 1.9 * scale; d++) {
+    const south = first.pixels[((y + d) * width + x) * 4]
+    const east = turned.pixels[(y * width + x + d) * 4]
+    differences.push(Math.abs(south - east))
+  }
+  expect(Math.max(...differences)).toBeLessThanOrEqual(1)
+})
