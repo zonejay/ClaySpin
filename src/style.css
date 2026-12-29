@@ -138,3 +138,4 @@ button.paper:hover { background-color: #fffdf8; color: var(--rust); }
 .result .parts { margin-top: 5px; }
 .temporary { position: absolute; left: var(--edge); top: 74px; color: #8b331f; font-size: 12px; }
 .toast { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); border-radius: 20px; background: #294d42f5; color: #fff7e5; padding: 11px 20px; z-index: 4; font-size: 14px; text-align: center; width: max-content; max-width: 92vw; pointer-events: none; }
+nav .icon { width: 46px; padding: 0; }

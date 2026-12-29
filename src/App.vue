@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { Volume2, VolumeX, LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
 import { ref } from 'vue'
 import GlazeCabinet from './components/GlazeCabinet.vue'
 import Shelf from './components/Shelf.vue'
@@ -14,7 +14,7 @@ import { useWorkshop } from './game/workshop'
 import './style.css'
 
 const cabinet = ref(false)
-const { buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
+const { audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
   leaveArt, duplicate, collect, download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
@@ -30,6 +30,9 @@ const { buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice
     <template v-else-if="ready">
       <nav v-if="!['bisque','kiln','reveal'].includes(stage)">
         <button class="coins paper" title="釉色匣 · 兑换釉色" aria-label="釉色匣" @click="cabinet=true"><Coins :size="19"/>{{profile.coins}}</button>
+        <button class="paper icon" :aria-label="audible ? '关闭声音' : '开启声音'" :title="audible ? '关闭声音' : '开启声音'" @click="toggleAudio">
+          <Volume2 v-if="audible" :size="20"/><VolumeX v-else :size="20"/>
+        </button>
         <button class="paper shelf" aria-label="作品架" @click="shelf = true"><LibraryBig :size="20"/><span>作品架</span></button>
       </nav>
       <GlazeCabinet v-if="cabinet" :profile="profile" :busy="busy" @close="cabinet=false" @buy="buy"/>

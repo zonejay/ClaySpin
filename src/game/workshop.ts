@@ -5,6 +5,7 @@ import { Studio, type Point, type Projection, type View } from '../studio/studio
 import { History } from './history'
 import { nextStage, progress, temperature } from './firing'
 
+import { WorkshopSound } from '../studio/sound'
 import { useCollection } from './collection'
 import { downloadPortrait, portrait } from '../studio/portrait'
 import type { Artwork, Draft } from './storage'
@@ -27,6 +28,16 @@ export function useWorkshop() {
   const past = ref(false), future = ref(false)
   const work = shallowRef(newPiece())
   const order = computed(() => findOrder(work.value.orderId))
+  const sound = new WorkshopSound()
+  const audible = ref(sound.enabled)
+  const motor = () => sound.turn(spinning.value && ['throw','trim','glaze'].includes(stage.value))
+  const unlock = () => { sound.unlock(); motor() }
+  function toggleAudio() {
+    sound.toggle()
+    audible.value = sound.enabled
+    motor()
+  }
+  watch([stage, spinning], motor)
   const collection = useCollection()
   const name = ref('')
   const shelf = ref(false)
@@ -85,6 +96,7 @@ export function useWorkshop() {
 
   function collect(deliver: boolean) {
     if (stage.value !== 'admire' || visiting.value || collection.busy.value || saved.value?.delivered) return
+    sound.effect('collect')
     const thumbnail = portrait(studio,work.value.clay,320).toDataURL('image/webp',0.9)
     return collection.save({ ...snapshot(), stage: 'admire', thumbnail, name: title.value,
       savedAt: Date.now(), delivered: false }, deliver)
@@ -138,6 +150,7 @@ export function useWorkshop() {
   function enter(next: Stage) {
     controls.clear()
     studio.effects.clear()
+    if (next === 'admire' && stage.value === 'reveal') sound.effect('open')
     stage.value = next
     const mode = next === 'admire' ? 'admire' : (next === 'kiln' || next === 'reveal') ? 'kiln' : 'wheel'
     studio.present(work.value.clay, mode)
@@ -170,6 +183,7 @@ export function useWorkshop() {
   function cut() {
     controls.clear()
     if (work.value.cut) return
+    sound.effect('cut')
     studio.effects.cut(work.value.clay.radius[0])
     history.commit({ ...work.value, cut: true })
     show(history.current)
@@ -255,10 +269,12 @@ export function useWorkshop() {
         contact.value = p
         changed = limited.value = false
         if (stage.value === 'glaze') {
+          sound.effect('water')
           painter.begin(studio, p)
           draw(painter.draw(studio, p, p))
         }
         if (stage.value === 'trim') {
+          if (trimTool.value === 'sponge') sound.effect('water')
           lastAt = p.at
           if (trimTool.value === 'knife') {
             knife = p
@@ -270,6 +286,8 @@ export function useWorkshop() {
         return true
       },
       move(grip, p) {
+        const prev = contact.value ?? grip
+        sound.rub(Math.hypot(p.x - prev.x,p.y - prev.y), !!knife)
         contact.value = p
         if (stage.value === 'glaze') {
           draw(painter.draw(studio, grip, p))
@@ -326,6 +344,8 @@ export function useWorkshop() {
       anchor.value = Math.round(studio.project(0, preview.clay.height).y)
     }
     window.addEventListener('keydown', keys)
+    window.addEventListener('pointerdown',unlock,true)
+    window.addEventListener('keydown',unlock,true)
   }
 
   onMounted(async () => {
@@ -340,12 +360,15 @@ export function useWorkshop() {
   })
   onUnmounted(() => {
     window.removeEventListener('keydown', keys)
+    window.removeEventListener('pointerdown',unlock,true)
+    window.removeEventListener('keydown',unlock,true)
+    sound.dispose()
     controls?.dispose()
     studio?.dispose()
     collection.close()
   })
 
-  return { ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
+  return { audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
     download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }
