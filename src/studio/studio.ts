@@ -40,6 +40,7 @@ export class Studio {
   private subjectHeight = 4
   private fit = 20.6
   private minWidth = 13.8
+  private diameter = 0
   private slow = false
   private nativeRatio = 1
   private zoom = 1
@@ -88,7 +89,12 @@ export class Studio {
     if (!finished) this.decoration.dispose()
     this.speed = finished ? 0.23 : kiln ? 0 : 1.18
     this.fitClay(c)
-    if (finished || kiln) this.fit = Math.max(15.9, c.height * 1.75)
+    if (finished || kiln) this.fit = Math.max(15.9, c.height * 1.75, Math.max(...c.radius) * 2.55)
+    if (finished) {
+      this.pitch = orderId === 'bowl' ? 0.83 : orderId === 'cup' ? 0.47 : PITCH
+      this.decoration.rotation.y = -this.bench.wheel.rotation.y
+      this.updateCamera()
+    }
     if (finished && this.decoration.arrange(orderId,c) && orderId === 'vase') {
       this.focus += 2.1
       this.subjectHeight += 5.9
@@ -99,6 +105,7 @@ export class Studio {
 
   fitClay(c: Clay, instant = false, targetHeight = 0, targetWidth = 0) {
     const height = Math.max(c.height, targetHeight)
+    this.diameter = 2 * Math.max(...c.radius)
     this.subjectHeight = height
     this.focus = height * 0.5
     this.minWidth = Math.max(13.8, targetWidth * 1.24, Math.max(...c.radius) * 2.65)
@@ -110,7 +117,11 @@ export class Studio {
   private get framing() {
     const narrow = this.width <= 760 && this.width < this.height
     const gap = Math.min(438, this.height * 0.64)
+    const clearWidth = this.width > 760 ? this.width - (this.width < 1000 ? 220 : 300) : this.width
+    const clearHeight = narrow ? (this.height - gap) : this.height * 0.74
+    const extent = this.subjectHeight * Math.cos(this.pitch) + this.diameter * Math.sin(this.pitch)
     return Math.max(this.fit, this.minWidth * this.height / this.width,
+      this.diameter * this.height / clearWidth, extent * this.height / clearHeight,
       narrow ? (this.subjectHeight + 2.9) * this.height / (this.height - gap) : 0)
   }
 
