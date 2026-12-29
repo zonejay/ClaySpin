@@ -23,8 +23,8 @@ export const objectVertex = /* glsl */`
 varying vec3 local, world, n;
 varying vec2 st;
 #ifdef CLAY
-attribute vec2 surface;
-varying vec2 info;
+attribute vec3 surface;
+varying vec3 info;
 #endif
 void main() {
   local = position;
@@ -42,7 +42,8 @@ uniform sampler2D grain;
 uniform float height;
 uniform vec3 eye;
 varying vec3 local, world, n;
-varying vec2 st, info;
+varying vec2 st;
+varying vec3 info;
 
 void main() {
   float r = length(local.xz);
@@ -56,10 +57,12 @@ void main() {
   float stria = sin(ring * 41. + sin(ring * 9.) * 2.);
   float grainy = fine.r - 0.5;
   float ridge = bands * 0.051 + stria * 0.024 + (texture2D(grain, vec2(0.2, ring * 0.052)).r - 0.5) * 0.07;
+  float marks = 1. - 0.92*info.z;
+  ridge *= marks;
   vec3 N = normalize(n);
   vec3 radial = vec3(world.x, 0., world.z) / max(r, 0.01);
   vec3 tangent = normalize(vec3(0.,1.,0.) - radial * N.y + 0.001);
-  N = normalize(N + (fine.rgb-0.5)*0.14 + (medium.rgb-0.5)*0.037 + ridge*tangent);
+  N = normalize(N + (fine.rgb-0.5)*(0.056 + 0.084 * marks) + (medium.rgb-0.5)*0.037 + ridge*tangent);
   vec3 sun = normalize(vec3(-0.85, 0.86, 0.32));
   float NoL = dot(N,sun);
   float light = smoothstep(-0.5,1.1, NoL);
@@ -67,7 +70,7 @@ void main() {
   float shade = 0.68 + 0.32 * smoothstep(0.,0.55,local.y);
   vec3 tint = mix(vec3(0.41,0.19,0.105), vec3(0.88,0.56,0.365), light);
   tint += 0.045 * max(0., -NoL) + 0.046 * cloud;
-  tint += 0.083 * grainy + 0.016 * bands + 0.012 * stria;
+  tint += 0.083 * grainy + marks * (0.016 * bands + 0.012 * stria);
   tint -= 0.13 * smoothstep(0.78,0.98,fine.b);
   tint -= info.y * 1.35;
   vec3 reflected = reflect(-eye, N);

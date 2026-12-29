@@ -1,15 +1,17 @@
 import { computed, useTemplateRef, onMounted, onUnmounted, ref, shallowRef } from 'vue'
-import { dimensions, lump, press, shape } from '../model/clay'
-import { Controls, displacement } from '../studio/controls'
+import { dimensions, clamp, press, shape, sample } from '../model/clay'
+import { Controls, displacement, type Contact } from '../studio/controls'
 import { Studio, type Point, type View } from '../studio/studio'
 import { History } from './history'
 
-function newPiece() { return { clay: lump() } }
-export type Piece = ReturnType<typeof newPiece>
+import { carve, sponge } from '../model/trim'
+import { newPiece, type Piece, type Stage, type TrimTool } from './piece'
 
 export function useWorkshop() {
   const canvas = useTemplateRef<HTMLCanvasElement>("canvas")
   const failed = ref(false)
+  const stage = ref<Stage>('throw')
+  const trimTool = ref<TrimTool>('sponge')
   const spinning = ref(true)
   const contact = shallowRef<Point>()
   const limited = ref(false)
@@ -23,6 +25,38 @@ export function useWorkshop() {
   let controls: Controls
   let changed = false
   let preview = work.value
+  let knife: Contact | undefined
+  let knifeAge = 0, lastAt = 0
+
+  function enter(next: Stage) {
+    controls.clear()
+    studio.effects.clear()
+    stage.value = next
+  }
+
+  function cut() {
+    controls.clear()
+    if (work.value.cut) return
+    studio.effects.cut(work.value.clay.radius[0])
+    history.commit({ ...work.value, cut: true })
+    show(history.current)
+  }
+
+  function trim(grip: Contact, p: Point) {
+    const c = work.value.clay
+    if (trimTool.value === 'sponge') {
+      const at = clamp(grip.at + displacement(grip, p).vertical / c.height)
+      preview = { ...work.value, clay: sponge(preview.clay, lastAt, at) }
+      lastAt = at
+    } else {
+      preview = { ...work.value, clay: carve(c, grip.at, knifeAge) }
+      const r = sample(c.radius, grip.at)
+      const x = clamp((grip.x - studio.project(0,0).x) / grip.scale, -r, r)
+      studio.effects.chip(x, grip.at * c.height, Math.sqrt(Math.max(0, r*r - x*x)))
+    }
+    changed = true
+    studio.display(preview.clay)
+  }
 
   function show(piece: Piece) {
     work.value = preview = piece
@@ -32,10 +66,16 @@ export function useWorkshop() {
     future.value = history.canRedo
   }
 
-  function undo() { controls.clear(); show(history.undo()) }
+  function undo() {
+    controls.clear()
+    studio.effects.clear()
+    show(history.undo())
+    if (work.value.clay.opening < 1) enter('throw')
+  }
   function redo() { controls.clear(); show(history.redo()) }
   function reset() {
     controls.clear()
+    enter('throw')
     history.commit(newPiece())
     show(history.current)
     view('home')
@@ -69,10 +109,23 @@ export function useWorkshop() {
       start(p) {
         contact.value = p
         changed = limited.value = false
+        if (stage.value === 'trim') {
+          lastAt = p.at
+          if (trimTool.value === 'knife') {
+            knife = p
+            knifeAge = 0
+            if (!spinning.value) toggleWheel()
+          }
+          trim(p, p)
+        }
         return true
       },
       move(grip, p) {
         contact.value = p
+        if (stage.value === 'trim') {
+          if (!knife) trim(grip, p)
+          return
+        }
         const c = work.value.clay
         if (!changed && Math.hypot(p.x - grip.x, p.y - grip.y) < 2) return
         if (c.opening < 1) {
@@ -88,6 +141,7 @@ export function useWorkshop() {
         studio.display(preview.clay)
       },
       end() {
+        knife = undefined
         if (changed) {
           history.commit(preview)
           show(preview)
@@ -96,7 +150,11 @@ export function useWorkshop() {
         limited.value = changed = false
       },
     })
-    studio.onFrame = () => {
+    studio.onFrame = (_, dt) => {
+      if (knife && knifeAge < 1.12) {
+        knifeAge += dt
+        trim(knife, knife)
+      }
       anchor.value = Math.round(studio.project(0, preview.clay.height).y)
     }
     window.addEventListener('keydown', keys)
@@ -112,6 +170,6 @@ export function useWorkshop() {
     studio?.dispose()
   })
 
-  return { failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+  return { stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

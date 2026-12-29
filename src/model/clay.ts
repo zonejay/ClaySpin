@@ -11,6 +11,7 @@ export interface Clay {
   radius: Float64Array
   wall: Float64Array
   grooves: Float64Array
+  polish: Float64Array
   opening: number
   mass: number
 }
@@ -22,7 +23,7 @@ export function sample(values: Float64Array, t: number) {
 }
 
 export function copyClay(c: Clay): Clay {
-  return { ...c, radius: c.radius.slice(), wall: c.wall.slice(), grooves: c.grooves.slice() }
+  return { ...c, radius: c.radius.slice(), wall: c.wall.slice(), grooves: c.grooves.slice(), polish: c.polish.slice() }
 }
 
 export function bottom(c: Clay) {
@@ -61,7 +62,7 @@ export function lump(height = 4.1, radius = 3.85): Clay {
   const c: Clay = {
     height, opening: 0, mass: 0,
     radius: new Float64Array(N + 1), wall: new Float64Array(N + 1).fill(1),
-    grooves: new Float64Array(N + 1),
+    grooves: new Float64Array(N + 1), polish: new Float64Array(N + 1),
   }
   for (let i = 0; i <= N; i++) {
     const t = i / N
@@ -82,7 +83,7 @@ function balance(c: Clay, local?: Float64Array) {
     const change = (lo + hi) / 2
     for (let i = 0; i <= N; i++) {
       c.wall[i] = clamp(original[i] + change * (local ? 0.34 + local[i] : 1),
-        MIN_WALL, c.radius[i] - 0.16)
+        MIN_WALL + c.grooves[i], c.radius[i] - 0.16)
     }
     const error = volume(c) / c.mass - 1
     if (Math.abs(error) < 0.0001) return true
@@ -143,6 +144,7 @@ export function shape(start: Clay, grab: Grab) {
       if (c.radius[i] !== r) limited = true
       c.wall[i] = sample(start.wall, t)
       c.grooves[i] = sample(start.grooves, t)
+      c.polish[i] = sample(start.polish, t)
     }
     // Project extreme edits onto a Lipschitz profile and soften sharp joins.
     const slope = 2.35 * h / N

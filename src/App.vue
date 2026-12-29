@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
 import { useWorkshop } from './game/workshop'
 import './style.css'
 
-const { failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+const { stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
 
@@ -15,7 +15,7 @@ const { failed, work, dims, contact, spinning, limited, past, future, anchor, hi
     <template v-else>
       <header><img src="/seal.svg" alt="">泥间</header>
       <div v-if="hint && !contact" class="guide" :style="{ top: Math.max(100, anchor - 130) + 'px' }">
-        <Hand :size="20" />{{ work.clay.opening < 1 ? '按住泥团顶部，向下压出一个窝' : '捏住泥壁，慢慢向上提拉' }}
+        <Hand :size="20" />{{ stage === 'trim' ? (trimTool === 'knife' ? '按住泥壁，刻下一圈环纹' : '沿泥壁抹一抹，磨平手印') : work.clay.opening < 1 ? '按住泥团顶部，向下压出一个窝' : '捏住泥壁，慢慢向上提拉' }}
         <button aria-label="跳过引导" @click="hint = false"><X :size="16"/></button>
       </div>
       <div v-if="hint && !contact && work.clay.opening < 1" class="beacon" :style="{ top: anchor+'px' }"><ArrowDown /></div>
@@ -30,12 +30,19 @@ const { failed, work, dims, contact, spinning, limited, past, future, anchor, hi
       <button class="spin paper" @click="toggleWheel"><Pause v-if="spinning"/><Play v-else/>{{ spinning ? '暂停转盘' : '启动转盘' }}</button>
       <div class="dock">
         <div class="tools paper">
-          <span class="held"><Hand/>手塑</span>
+          <span v-if="stage === 'throw'" class="held"><Hand/>手塑</span>
+          <template v-if="stage === 'trim'">
+            <button @click="enter('throw')"><ArrowLeft/>拉坯</button>
+            <button :class="{held: trimTool === 'sponge'}" @click="trimTool = 'sponge'"><Eraser/>海绵</button>
+            <button :class="{held: trimTool === 'knife'}" @click="trimTool = 'knife'"><PenTool/>刻刀</button>
+            <button :disabled="work.cut" @click="cut"><Slice/>{{ work.cut ? '已切底' : '切底' }}</button>
+          </template>
           <div class="divider"></div>
           <button :disabled="!past" @click="undo" title="撤销 (Ctrl+Z)"><Undo2/>撤销</button>
           <button :disabled="!future" @click="redo" title="重做 (Ctrl+Shift+Z)"><Redo2/>重做</button>
-          <button :disabled="!past" @click="reset"><RotateCcw/>重置</button>
+          <button v-if="stage === 'throw'" :disabled="!past" @click="reset"><RotateCcw/>重置</button>
         </div>
+        <button v-if="stage === 'throw'" class="primary" :disabled="work.clay.opening < 1" @click="enter('trim')">修坯 <ArrowRight/></button>
       </div>
       <output v-if="work.clay.opening > 0" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm</output>
     </template>

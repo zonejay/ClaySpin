@@ -51,3 +51,15 @@ header img { width: 44px; }
   .spin { bottom: calc(var(--safe) + 85px); }
   .guide { font-size: 13px; gap: 7px; }
 }
+.primary, .primary:disabled { border: 1px solid #fff3dc70; background: linear-gradient(150deg,#cc6539,#a53d20); color: #fff9eb; padding: 0 28px; font-weight: 600; letter-spacing: .08em; min-height: 62px; border-radius: 18px; gap: 12px; font-size: 17px; box-shadow: 0 5px 14px #5317004a, inset 0 1px 0 #ffffff4a; white-space: nowrap; }
+.primary:disabled { opacity: .72; filter: saturate(.73); }
+.primary:hover:not(:disabled) { background: #c95f32; color: white; }
+@media(max-width: 700px) {
+  .dock { gap: 8px; }
+  .tools, .primary { padding: 4px; border-radius: 16px; }
+  .tools button,.held { width: 45px; height: 54px; font-size: 12px; }
+  .tools svg { width: 21px; height: 21px; }
+  .divider { margin: 0 4px; }
+  .dock .primary { padding: 0 11px; min-height: 54px; font-size: 15px; gap: 5px; }
+  .primary svg { width: 18px; }
+}

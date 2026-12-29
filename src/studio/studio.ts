@@ -1,5 +1,6 @@
+import { TrimEffects } from './effects'
 import {
-  DirectionalLight, HemisphereLight, Mesh, OrthographicCamera, Raycaster, Scene, Vector2,
+  DirectionalLight, HemisphereLight, InstancedMesh, Mesh, OrthographicCamera, Raycaster, Scene, Vector2,
   Vector3, WebGLRenderer,
 } from 'three'
 import { clamp, mix, type Clay } from '../model/clay'
@@ -14,6 +15,7 @@ const PITCH = 0.397
 export class Studio {
   readonly renderer: WebGLRenderer
   readonly scene = new Scene()
+  readonly effects = new TrimEffects(this.scene)
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 250)
   readonly grain = grainField()
   readonly bench = makeBench(this.scene, this.grain)
@@ -150,6 +152,7 @@ export class Studio {
       this.dirty = true
     }
     this.onFrame?.(time, dt)
+    if (this.effects.update(dt)) this.dirty = true
     if (this.dirty) this.render()
     this.frame = requestAnimationFrame(this.tick)
   }
@@ -168,6 +171,7 @@ export class Studio {
     this.scene.traverse(obj => {
       if (obj instanceof Mesh) {
         obj.geometry.dispose()
+        if (obj instanceof InstancedMesh) obj.dispose()
         obj.material.dispose()
       }
     })
