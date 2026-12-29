@@ -3,7 +3,7 @@ import { dimensions, clamp, press, shape, sample } from '../model/clay'
 import { Controls, displacement, type Contact } from '../studio/controls'
 import { Studio, type Point, type View } from '../studio/studio'
 import { History } from './history'
-import { nextStage, progress } from './firing'
+import { nextStage, progress, temperature } from './firing'
 
 import { usePainter } from './painter'
 import { carve, sponge } from '../model/trim'
@@ -41,6 +41,9 @@ export function useWorkshop() {
     controls.clear()
     studio.effects.clear()
     stage.value = next
+    const mode = next === 'admire' ? 'admire' : (next === 'kiln' || next === 'reveal') ? 'kiln' : 'wheel'
+    studio.present(work.value.clay, mode)
+    if (next === 'kiln') studio.view('home')
     elapsed = heat.value = 0
     if (next === 'glaze') {
       history = new History(work.value)
@@ -49,6 +52,14 @@ export function useWorkshop() {
     studio.clay.material.uniforms.painted.value = ['glaze','kiln','reveal','admire'].includes(next) ? 1 : 0
     studio.clay.material.uniforms.dry.value = ['throw','trim','bisque'].includes(next) ? 0 : 1
     studio.invalidate()
+  }
+
+  function restart() {
+    controls.clear()
+    history = new History(newPiece())
+    show(history.current)
+    view('home')
+    enter('throw')
   }
 
   function cut() {
@@ -193,6 +204,7 @@ export function useWorkshop() {
         elapsed += dt
         heat.value = progress(stage.value, elapsed)
         if (stage.value === 'bisque') studio.clay.material.uniforms.dry.value = heat.value
+        if (stage.value === 'kiln') studio.clay.material.uniforms.glow.value = temperature(heat.value)
         studio.invalidate()
         if (heat.value === 1) skip()
       }
@@ -215,6 +227,6 @@ export function useWorkshop() {
     studio?.dispose()
   })
 
-  return { ...painter, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+  return { ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

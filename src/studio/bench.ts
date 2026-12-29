@@ -14,7 +14,7 @@ const common = /* glsl */`
 varying vec3 local, world, n;
 varying vec2 st;
 uniform sampler2D grain;
-uniform float radius;
+uniform float radius, stand;
 `
 const table = common + /* glsl */`
 uniform sampler2D oak;
@@ -28,8 +28,8 @@ void main() {
   float pane = smoothstep(0.15, 1.5, abs(mod(x + 9., 12.) - 6.))
              * smoothstep(0., 2., abs(mod(z + 5., 16.) - 8.));
   float sun = (1.-smoothstep(-14.,8.,x)) * pane;
-  float occlusion = smoothstep(8.,11.5,dist);
-  float shadow = smoothstep(9., 13., length(p - vec2(2.5,-0.65)));
+  float occlusion = smoothstep(stand - 0.6,stand + 2.9,dist);
+  float shadow = smoothstep(stand, stand + 4., length(p - vec2(2.5,-0.65)));
   float castLight = mix(0.72,1.,shadow);
   vec3 c = wood * (vec3(0.85,0.82,0.81) + sun*vec3(0.38,0.43,0.43));
   c += sun*vec3(0.12,0.12,0.1) + 0.14 * (1.-smoothstep(-21.,-4.,p.y));
@@ -70,26 +70,49 @@ export function makeBench(scene: Scene, grain: DataTexture) {
   oak.wrapS = oak.wrapT = RepeatWrapping
   oak.anisotropy = 4
   const radius = { value: 3 }
-  const uniforms = { oak: { value: oak }, grain: { value: grain }, radius }
+  const stand = { value: 8.6 }
+  const uniforms = { stand, oak: { value: oak }, grain: { value: grain }, radius }
   const board = new Mesh(new PlaneGeometry(160, 95),
     new ShaderMaterial({ uniforms, vertexShader, fragmentShader: table }))
   board.rotation.x = -Math.PI / 2
   board.position.set(0, -2.75, 25)
+  const fixed = new Group()
+  scene.add(fixed)
   scene.add(board)
 
   const pan = turned([[8.55,-2.74],[8.83,-2.67],[9.25,-2.4],[9.92,-1.49],[9.97,-1.33],
     [9.87,-1.18],[9.67,-1.12],[9.58,-1.17],[9.5,-1.31],[9.25,-1.87],[8.72,-2.22],[8,-2.3],[0,-2.3]], '#52615c')
-  scene.add(pan)
-  scene.add(turned([[9.92,-1.46],[9.99,-1.32],[9.96,-1.21],[9.79,-1.1],[9.63,-1.11],[9.54,-1.2],[9.5,-1.31]],
+  fixed.add(pan)
+  fixed.add(turned([[9.92,-1.46],[9.99,-1.32],[9.96,-1.21],[9.79,-1.1],[9.63,-1.11],[9.54,-1.2],[9.5,-1.31]],
     '#c1b79c', 0.13))
-  scene.add(turned([[9.45,-1.48],[9.28,-1.93],[8.79,-2.23],[0,-2.23]], '#45352a'))
+  fixed.add(turned([[9.45,-1.48],[9.28,-1.93],[8.79,-2.23],[0,-2.23]], '#45352a'))
   const wheel = new Group()
-  wheel.add(turned([[7.39,-2.31],[7.7,-1.35],[8.36,-1.2],[8.48,-1.06],[8.49,-0.23],[8.48,-0.13],[8.4,-0.014],[8.32,0]],
+  const metal = new Group()
+  wheel.add(metal)
+  metal.add(turned([[7.39,-2.31],[7.7,-1.35],[8.36,-1.2],[8.48,-1.06],[8.49,-0.23],[8.48,-0.13],[8.4,-0.014],[8.32,0]],
     '#82796c', 0.25, 0.47))
-  wheel.add(turned([[8.49,-0.63],[8.5,-0.58],[8.48,-0.53]],'#5e5b56', 0.15))
+  metal.add(turned([[8.49,-0.63],[8.5,-0.58],[8.48,-0.53]],'#5e5b56', 0.15))
   const disk = new Mesh(new LatheGeometry([new Vector2(0,0), new Vector2(8.4,0)].reverse(), 160),
     new ShaderMaterial({ uniforms, vertexShader, fragmentShader: steel }))
-  wheel.add(disk)
+  metal.add(disk)
   scene.add(wheel)
-  return { wheel, radius, oak }
+  const plinth = new Group()
+  plinth.add(turned([[5.9,-2.74],[6.3,-2.62],[6.34,-2.48],[6.24,-2.28],[6.22,-0.53],
+    [6.43,-0.4],[6.45,-0.18],[6.34,-0.04],[6.18,0],[0,0]], '#996743', 0, 0.76))
+  plinth.add(turned([[6.24,-0.87],[6.25,-0.7],[6.22,-0.655]], '#c69552', 0.32))
+  const top = new Mesh(new LatheGeometry([new Vector2(6.24,0.01), new Vector2(0,0.01)], 144),
+    new ShaderMaterial({ uniforms, vertexShader, fragmentShader: common + `
+      uniform sampler2D oak;
+      void main() {
+        float r = length(world.xz);
+        vec3 c = texture2D(oak,world.xz * 0.038 + 0.28).rgb;
+        c = mix(c,vec3(0.94,0.755,0.52),0.43) * (1.04 - 0.03*world.x);
+        c *= 0.51 + 0.49*smoothstep(radius-0.12,radius+0.35,r);
+        c *= 0.68 + 0.32*smoothstep(radius-0.8,radius+1.45,length(world.xz-vec2(1.1,0.4)));
+        gl_FragColor = vec4(c, 1.);
+      }` }))
+  plinth.add(top)
+  scene.add(plinth)
+  plinth.visible = false
+  return { wheel, radius, oak, metal, fixed, plinth, board, stand }
 }

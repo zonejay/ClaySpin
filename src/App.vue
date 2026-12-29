@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { temperature } from './game/firing'
 import { glazes } from './model/glaze'
 import { useWorkshop } from './game/workshop'
 import './style.css'
 
-const { color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+const { restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
 
 <template>
-  <main>
+  <main :class="stage">
+    <div v-if="stage === 'kiln' || stage === 'reveal'" class="hearth">
+      <div :style="{opacity:temperature(heat)}"></div>
+    </div>
     <canvas ref="canvas" aria-label="陶轮与陶泥"></canvas>
     <div class="shade"></div>
     <div v-if="failed" class="paper failure">无法启动 WebGL 2，请开启浏览器硬件加速后刷新，或换用支持 WebGL 2 的浏览器。</div>
@@ -37,12 +41,12 @@ const { color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, faile
           <button aria-label="跳过引导" @click="hint=false"><X :size="16"/></button>
         </div>
       </template>
-      <div class="views paper">
+      <div v-if="stage !== 'kiln' && stage !== 'reveal'" class="views paper">
         <button @click="view('front')"><MousePointer2/>正视</button>
         <button @click="view('top')"><CircleDot/>俯视</button>
         <button @click="view('home')"><Scan/>回正</button>
       </div>
-      <button class="spin paper" @click="toggleWheel"><Pause v-if="spinning"/><Play v-else/>{{ spinning ? '暂停转盘' : '启动转盘' }}</button>
+      <button v-if="stage !== 'kiln' && stage !== 'reveal'" class="spin paper" @click="toggleWheel"><Pause v-if="spinning"/><Play v-else/>{{ spinning ? '暂停转盘' : '启动转盘' }}</button>
       <div v-if="['throw','trim','glaze'].includes(stage)" class="dock">
         <div class="tools paper">
           <span v-if="stage === 'throw'" class="held"><Hand/>手塑</span>
@@ -64,12 +68,21 @@ const { color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, faile
         </div>
         <button v-if="stage === 'throw'" class="primary" :disabled="work.clay.opening < 1" @click="enter('trim')">修坯 <ArrowRight/></button>
         <button v-if="stage === 'trim'" class="primary" @click="enter('bisque')">定型 <ArrowRight/></button>
+        <button v-if="stage === 'glaze'" class="primary" @click="enter('kiln')">入窑 <ArrowRight/></button>
       </div>
       <div v-if="stage === 'bisque'" class="dock paper firing">
         素烧定型 <progress :value="heat" max="1"></progress>
         <button @click="skip">跳过</button>
       </div>
-      <output v-if="work.clay.opening > 0" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm</output>
+      <div v-if="stage === 'kiln'" class="dock paper firing">
+        {{ heat < 0.67 ? '窑火升温' : '静候冷却' }} <progress :value="heat" max="1"></progress>
+        <button @click="skip">跳过</button>
+      </div>
+      <div v-if="stage === 'reveal'" class="dock"><button class="primary" @click="enter('admire')">开窑 <ArrowRight/></button></div>
+      <div v-if="stage === 'admire'" class="dock">
+        <button class="primary" @click="restart">再做一次 <ArrowRight/></button>
+      </div>
+      <output v-if="work.clay.opening > 0 && !['kiln','reveal'].includes(stage)" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm</output>
     </template>
   </main>
 </template>

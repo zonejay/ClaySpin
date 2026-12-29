@@ -16,7 +16,7 @@ canvas:active { cursor: grabbing; }
 .shade { pointer-events: none; position: absolute; inset: 0; background: radial-gradient(ellipse,transparent 50%,#3a190b40); }
 button, input { font: inherit; color: inherit; }
 button { display: inline-flex; justify-content: center; align-items: center; min-width: 44px; min-height: 44px; gap: 6px; padding: 0; background: transparent; border: 0; border-radius: 14px; cursor: pointer; transition: color .18s, background .18s, transform .18s; touch-action: manipulation; }
-button:not(.paper):not(:disabled):hover { color: var(--rust); background-color: #b967351a; }
+:where(button:not(.paper):not(.primary):not(:disabled)):hover { color: var(--rust); background-color: #b967351a; }
 button:active:not(:disabled) { transform: scale(.96); }
 button:disabled { opacity: .35; cursor: default; }
 button:focus-visible { outline: 3px solid #2e7166; }
@@ -71,3 +71,10 @@ progress { accent-color: var(--rust); height: 8px; width: min(28vw, 220px); }
 .palette button[aria-pressed=true] { background-color: #ead9c3; font-weight: bold; }
 .palette i { display: inline-block; width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 1px 2px #2910073d, inset -3px -4px 7px #26100444, inset 2px 3px 4px #fff7; background-image: radial-gradient(circle at 34% 23%, #ffffffa3 3%, transparent 18%); }
 .palette button[aria-pressed=true] i { outline: 2px solid var(--rust); outline-offset: 2px; }
+.hearth, .hearth div { position: absolute; inset: 0; pointer-events: none; }
+.hearth { background: radial-gradient(ellipse at 50% 64%, #99472a, #452112 41%,#21110d 72%); }
+.hearth div { background: radial-gradient(ellipse at 50% 66%, #fff7a6, #ff992c 27%, #b5360b 51%,#36110a 76%); }
+.hearth::after { content:''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 70%,#2f0e0980,transparent 24%), linear-gradient(transparent 65%, #4b0e024d 66%,transparent 71%); }
+.kiln header, .reveal header { color: #ffefd0; }
+.admire canvas { animation: appear .75s both; }
+@keyframes appear { from { opacity: .15; filter: brightness(1.7); } }

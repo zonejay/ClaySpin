@@ -39,7 +39,7 @@ void main() {
 
 const clayFragment = /* glsl */`
 uniform sampler2D grain, glaze;
-uniform float painted, fired;
+uniform float painted, fired, glow;
 uniform float height, dry;
 uniform vec3 eye;
 varying vec3 local, world, n;
@@ -95,22 +95,27 @@ void main() {
     vec3 clearNormal = normalize(mix(normalize(n),N,0.28));
     vec3 refl = reflect(-eye,clearNormal);
     float panes = smoothstep(0.01,0.06,abs(refl.z - 0.19))
-      * smoothstep(0.01,0.06,abs(refl.y - 0.45));
+      * smoothstep(0.01,0.06,abs(refl.y - 0.015));
     float rect = (1. - smoothstep(0.32,0.41,abs(refl.z - 0.19)))
-      * (1. - smoothstep(0.33,0.44,abs(refl.y - 0.45))) * step(0.,-refl.x);
+      * (1. - smoothstep(0.45,0.69,abs(refl.y - 0.015))) * step(0.,-refl.x);
     float shine = pow(max(dot(clearNormal,normalize(sun+eye)),0.),120.);
-    vec3 reflection = vec3(1.,0.97,0.92) * (rect*(0.09+0.21*panes) + 0.27*shine
+    vec3 reflection = vec3(1.,0.97,0.92) * (rect*(0.06+0.185*panes) + 0.27*shine
       + fresnel*0.25 + 0.19*pow(rim,3.) + 0.06*sky);
     vec3 coat = diffuse + mix(gloss*0.29, reflection, fired);
     clay = mix(clay,coat,layer.a);
   }
-  gl_FragColor = vec4(clay * ao * shade, 1.);
+  clay *= ao * shade;
+  if (glow >= 0.) {
+    vec3 embers = mix(vec3(0.16,0.044,0.016), vec3(1.0,0.372,0.054), glow);
+    clay = clay*(0.12 + 0.37*glow) + embers * (0.55 + 0.46*fresnel + 0.42*(1.-st.y));
+  }
+  gl_FragColor = vec4(clay, 1.);
 }`
 
 export class ClayMaterial extends ShaderMaterial {
   constructor(grain: DataTexture) {
     super({
-      uniforms: { glaze: { value: null }, painted: { value: 0 }, fired: { value: 0 }, dry: { value: 0 }, grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
+      uniforms: { glow: { value: -1 }, glaze: { value: null }, painted: { value: 0 }, fired: { value: 0 }, dry: { value: 0 }, grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
       defines: {CLAY: 1}, vertexShader: objectVertex, fragmentShader: clayFragment,
     })
   }

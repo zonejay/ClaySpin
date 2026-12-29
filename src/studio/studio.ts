@@ -40,6 +40,7 @@ export class Studio {
   private zoom = 1
   pitch = PITCH
   spinning = true
+  private speed = 1.18
   frozen = false
   onFrame?: (time: number, dt: number) => void
   get scale() { return this.height * this.zoom / this.span }
@@ -66,6 +67,22 @@ export class Studio {
     this.clay.geometry.update(c)
     this.clay.material.update(c)
     this.bench.radius.value = c.radius[0]
+    this.dirty = true
+  }
+
+  present(c: Clay, mode: 'kiln' | 'admire' | 'wheel') {
+    const { metal, fixed, plinth, board, stand } = this.bench
+    const kiln = mode === 'kiln', finished = mode === 'admire'
+    metal.visible = fixed.visible = !kiln && !finished
+    board.visible = !kiln
+    plinth.visible = finished
+    plinth.scale.x = plinth.scale.z = Math.max(1, (c.radius[0] + 1.7) / 6.2)
+    stand.value = finished ? plinth.scale.x * 6.2 : 8.6
+    this.clay.material.uniforms.fired.value = finished ? 1 : 0
+    this.clay.material.uniforms.glow.value = kiln ? 0 : -1
+    this.speed = finished ? 0.23 : kiln ? 0 : 1.18
+    this.fitClay(c)
+    if (finished || kiln) this.fit = Math.max(15.9, c.height * 1.75)
     this.dirty = true
   }
 
@@ -151,7 +168,7 @@ export class Studio {
       this.updateCamera()
     }
     if (this.spinning) {
-      this.bench.wheel.rotation.y += dt * 1.18
+      this.bench.wheel.rotation.y += dt * this.speed
       this.dirty = true
     }
     this.onFrame?.(time, dt)
