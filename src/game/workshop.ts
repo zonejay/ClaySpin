@@ -8,6 +8,7 @@ import { nextStage, progress, temperature } from './firing'
 import { guidance } from './guidance'
 import { WorkshopSound, preference, remember } from '../studio/sound'
 import { useCollection } from './collection'
+import { downloadStl } from '../model/stl'
 import { downloadPortrait, portrait } from '../studio/portrait'
 import type { Artwork, Draft } from './storage'
 import { compare, score } from './scoring'
@@ -115,6 +116,11 @@ export function useWorkshop() {
     const thumbnail = portrait(studio,work.value.clay,320).toDataURL('image/webp',0.9)
     return collection.save({ ...snapshot(), stage: 'admire', thumbnail, name: title.value,
       savedAt: Date.now(), delivered: false }, deliver)
+  }
+
+  function model() {
+    try { downloadStl(studio.clay.geometry,title.value) }
+    catch { collection.toast('无法导出封闭网格，请试试导出图片。') }
   }
 
   function download() { downloadPortrait(studio, work.value.clay, title.value) }
@@ -404,6 +410,6 @@ export function useWorkshop() {
   })
 
   return { decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
-    download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+    download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

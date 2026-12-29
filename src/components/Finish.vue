@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ArrowLeft, ArrowRight, Copy, Download, Heart, RotateCcw } from '@lucide/vue'
+import { Box, ArrowLeft, ArrowRight, Copy, Download, Heart, RotateCcw } from '@lucide/vue'
 import type { Artwork } from '../game/storage'
 import type { score } from '../game/scoring'
 import Modal from './Modal.vue'
 
 const props = defineProps<{ saved?: Artwork; result: ReturnType<typeof score>; placeholder: string; visiting: boolean; busy: boolean }>()
-const emit = defineEmits<{ collect: [deliver: boolean]; next: []; restart: []; leave: []; duplicate: []; download: [] }>()
+const emit = defineEmits<{ collect: [deliver: boolean]; next: []; restart: []; leave: []; duplicate: []; download: []; model: [] }>()
 const name = defineModel<string>({ required:true })
 const confirm = ref<'duplicate'|'restart'>()
 function again() {
@@ -35,8 +35,9 @@ function proceed() {
     <div class="tools paper">
       <button v-if="visiting" @click="emit('leave')"><ArrowLeft/>返回</button>
       <button v-else :disabled="busy" @click="again"><RotateCcw/>重做</button>
-      <button @click="emit('download')"><Download/>导出</button>
-      <button v-if="!visiting && !saved?.delivered" :disabled="busy || (!!saved && saved.name === (name.trim() || placeholder))" @click="emit('collect',false)">
+      <button title="导出 PNG 图片" aria-label="导出" @click="emit('download')"><Download/>图片</button>
+      <button title="导出毫米制 STL 模型" @click="emit('model')"><Box/>STL</button>
+      <button v-if="!visiting && !saved?.delivered && (result || saved)" :disabled="busy || (!!saved && saved.name === (name.trim() || placeholder))" @click="emit('collect',false)">
         <Heart :fill="saved ? 'currentColor' : 'none'"/>{{ saved ? saved.name === (name.trim() || placeholder) ? '已收藏' : '更新' : '收藏' }}
       </button>
     </div>

@@ -17,7 +17,7 @@ import './style.css'
 
 const cabinet = ref(false)
 const { decorated, canDecorate, toggleDecoration, touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
-  leaveArt, duplicate, collect, download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+  leaveArt, duplicate, collect, download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
 
@@ -126,7 +126,7 @@ const { decorated, canDecorate, toggleDecoration, touching, caption, message, he
       <div v-if="stage === 'reveal'" class="dock"><button class="primary" @click="enter('admire')">开窑 <ArrowRight/></button></div>
       <Finish v-if="stage === 'admire'" v-model="name" :saved="saved" :result="result" :placeholder="order?.title ?? '无题'"
         :visiting="visiting" :busy="busy" @collect="collect" @next="nextOrder" @restart="restart()" @leave="leaveArt"
-        @duplicate="duplicate" @download="download" />
+        @duplicate="duplicate" @download="download" @model="model" />
       <output v-if="measures && work.clay.opening > 0 && ['throw','trim'].includes(stage)" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm<small v-if="advice">{{ advice }}</small></output>
     </template>
   </main>

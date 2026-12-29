@@ -63,6 +63,13 @@ test('拖出茶盏、修坯、施釉、交付，重开原作并复制', async ({
   const png = await readFile(info.outputPath('portrait.png'))
   expect(png.readUInt32BE(16)).toBe(1440)
   expect(png.length).toBeGreaterThan(10000)
+  const model = page.waitForEvent('download')
+  await click('STL')
+  const mesh = await model
+  expect(mesh.suggestedFilename()).toBe('朝露.stl')
+  await mesh.saveAs(info.outputPath('cup.stl'))
+  const stl = await readFile(info.outputPath('cup.stl'))
+  expect(stl.length).toBe(84+50*stl.readUInt32LE(80))
   await click('收藏')
   await expect(button(page,'已收藏')).toBeDisabled()
   await button(page,'交付').dblclick()
