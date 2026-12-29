@@ -12,7 +12,7 @@ export class Display extends Group {
   private shade = shadow(1,1,0.74)
   constructor(grain: DataTexture, source: ClayMaterial) {
     super()
-    this.position.set(-9.45,-2.74,-11.7)
+    this.position.set(-9.45,0.012,-11.7)
     const material = new ClayMaterial(grain)
     const u = material.uniforms
     u.eye = source.uniforms.eye

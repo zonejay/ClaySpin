@@ -229,3 +229,50 @@ nav .icon { width: 46px; padding: 0; }
 }
 .gallery article { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); align-content: start; }
 .gallery .pin { flex-direction: row; padding: 0; font-size: 13px; color: #436658; }
+@media (min-width:761px) and (max-width:930px) {
+  .spin { font-size: 0; gap: 0; padding: 0; width: 46px; }
+  .dock .tools button { width: 54px; }
+  .dock { gap: 8px; }
+  .dock .primary { padding: 0 14px; }
+}
+@media (min-width:761px) and (max-height:800px) {
+  .glaze .palette { left: var(--edge); transform: none; bottom: calc(var(--safe) + 90px); display: grid; grid-template-columns: repeat(3,1fr); padding: 6px; }
+  .glaze .palette button { width: 54px; }
+}
+@media (orientation:landscape) and (max-height:560px) {
+  :root { --safe: max(8px, env(safe-area-inset-bottom)); --edge: max(10px,env(safe-area-inset-left)); --top: 9px; }
+  .steps { display: none; }
+  header { top: 12px; font-size: 24px; gap: 6px; }
+  header img { width: 34px; }
+  nav { top: 8px; gap: 4px; right: max(10px,env(safe-area-inset-right)); }
+  nav .paper { height: 44px; min-width: 44px; padding: 0 9px; }
+  nav .shelf span, .ticket:not(.result) p, .glaze .sample { display: none; }
+  .ticket:not(.result) { left: var(--edge); translate: none; top: 60px; display: block; width: 163px; padding: 4px 8px; }
+  .ticket .change { width: 100%; gap: 5px; }
+  .change b { font-size: 15px; }
+  .change small { display: none; }
+  .change .silhouette { width: 34px; height: 34px; }
+  .sample { border: 0; padding: 0; font-size: 12px; gap: 4px; }
+  .sample button { padding: 0 4px; font-size: 12px; }
+  .guide { font-size: 12px; gap: 5px; top: clamp(53px, calc(50vh - 136px), 95px) !important; }
+  .views { display: block; top: 50%; bottom: auto; transform: translateY(-50%); padding: 3px; right: max(10px,env(safe-area-inset-right)); }
+  .views button { height: 44px; width: 44px; font-size: 10px; gap: 0; }
+  .views svg { width: 18px; height: 20px; }
+  .spin { bottom: calc(var(--safe) + 4px); padding: 0; font-size: 0; gap: 0; width: 44px; }
+  .dock { gap: 8px; }
+  .dock .tools { padding: 3px; }
+  .dock .tools button { width: 46px; height: 46px; font-size: 11px; gap: 1px; }
+  .tools svg, .primary svg { height: 19px; width: 19px; }
+  .body-choice span svg { display:none; }
+  .dock .primary { min-height: 48px; font-size: 14px; padding: 0 14px; gap: 6px; }
+  .divider { margin: 0 4px; height: 29px; }
+  .readout { width: 163px; left: var(--edge); translate: none; top: 166px; bottom: auto; padding: 8px 10px; font-size: 12px; }
+  .readout small { font-size: 11px; }
+  .glaze .palette { left: var(--edge); top: 121px; bottom: auto; transform: none; translate: none; display: grid; grid-template-columns: repeat(3,1fr); gap: 2px; padding: 3px; }
+  .glaze .palette button { width: 50px; height: 45px; padding: 0; font-size: 11px; }
+  .palette .chip { width: 21px; height: 21px; }
+  .result { width: min(204px,31vw); top: 58px; display: block; padding: 8px 12px; }
+  .result input, .result h2, .result strong { font-size: 16px; line-height: 1.3; margin-top: 0; }
+  .result .parts { font-size: 12px; margin: 3px 0; }
+  .result p, .result .reward { font-size: 11px; margin: 3px 0; }
+}
