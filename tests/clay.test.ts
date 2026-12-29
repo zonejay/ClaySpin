@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import { bottom, FLOOR, inner, lump, MIN_WALL, N, press, shape, volume, type Clay } from '../src/model/clay'
+
+function check(c: Clay) {
+  expect(bottom(c)).toBeGreaterThanOrEqual(FLOOR - 1e-9)
+  expect(Math.abs(volume(c) / c.mass - 1)).toBeLessThan(0.002)
+  for (let i = 0; i <= N; i++) {
+    expect(c.radius[i] - inner(c, i / N)).toBeGreaterThanOrEqual(MIN_WALL - 1e-8)
+    expect(c.radius[i]).toBeGreaterThan(0)
+  }
+}
+describe('泥量与壁厚', () => {
+  it('从实心逐步开孔，保留内底', () => {
+    const solid = lump()
+    expect(inner(solid, 1)).toBe(0)
+    let c = solid
+    for (let i = 1; i <= 10; i++) {
+      c = press(c, 0.1)
+      expect(bottom(c)).toBeLessThan(solid.height)
+      check(c)
+    }
+    expect(inner(c, 1)).toBeGreaterThan(2)
+    expect(solid.opening).toBe(0)
+  })
+  it('提拉、收颈、扩口和压矮后泥量稳定', () => {
+    let c = press(lump(6.1, 5.1), 1)
+    for (const [at, radial, vertical] of [[0.7, 0, 12], [0.89, -2.8, 0], [1, 0.6, 0], [1, 0, -4]]) {
+      c = shape(c, { at, radial, vertical }).clay
+      check(c)
+    }
+    expect(c.height).toBeCloseTo(15.808)
+    expect(c.radius[N - 12]).toBeLessThan(c.radius[N / 2])
+  })
+  it('收腰不会牵动底或口沿', () => {
+    const c = press(lump(), 1)
+    const next = shape(c, { at: 0.5, radial: -1, vertical: 0 }).clay
+    expect(next.radius[0]).toBeCloseTo(c.radius[0], 2)
+    expect(next.radius[N]).toBeCloseTo(c.radius[N], 2)
+    expect(next.radius[N / 2]).toBeCloseTo(c.radius[N / 2] - 1, 2)
+  })
+  it('极限操作有阻力且不会穿底或出现负半径', () => {
+    let c = press(lump(), 1)
+    for (const [at, radial, vertical] of [[1, 50, 100], [0.2, -42, -99], [0.5, 62, -1], [1, -9, 18]]) {
+      const next = shape(c, { at, radial, vertical })
+      expect(next.limited).toBe(true)
+      c = next.clay
+      check(c)
+    }
+  })
+})
