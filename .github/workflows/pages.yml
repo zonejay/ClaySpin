@@ -1,0 +1,93 @@
+name: Deploy ClaySpin to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clayspin-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: site
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: build
+      - name: Update the Pages branch without rewriting its history
+        working-directory: site
+        run: |
+          test -s ../build/index.html
+          git rm -r --ignore-unmatch -- assets index.html THIRD_PARTY_LICENSES.md
+          cp -R ../build/. .
+          touch .nojekyll
+          printf '%s\n' "$GITHUB_SHA" > version.txt
+          git add -- .nojekyll index.html assets THIRD_PARTY_LICENSES.md version.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --cached --quiet; then
+            git commit -m "deploy: publish ClaySpin ${GITHUB_SHA:0:12}"
+            git push origin HEAD:refs/heads/gh-pages
+          fi
+      # Pushes made with GITHUB_TOKEN do not automatically build branch-based Pages.
+      - name: Request a Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+
+  verify:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check the public game in Chrome
+        env:
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: |
+          CHROMIUM_PATH="$(command -v google-chrome)" node scripts/verify-pages.mjs
+          echo "[Play ClaySpin](https://zonejay.github.io/ClaySpin/)" >> "$GITHUB_STEP_SUMMARY"
