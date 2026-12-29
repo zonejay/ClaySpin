@@ -284,7 +284,7 @@ export function useWorkshop() {
       studio.effects.chip(x, grip.at * c.height, Math.sqrt(Math.max(0, r * r - x * x)))
     }
     changed = true
-    studio.display(preview.clay)
+    studio.preview(preview.clay)
   }
 
   function runGlaze() {
@@ -400,13 +400,23 @@ export function useWorkshop() {
           return
         }
         const c = work.value.clay
-        if (!changed && Math.hypot(p.x - grip.x, p.y - grip.y) < 2) return
+        const motion = displacement(grip, p)
+        const travel = c.opening < 1 ? p.y - grip.y : Math.hypot(motion.radial, motion.vertical) * grip.scale
+        if (travel < (grip.touch ? 4 : 2)) {
+          // A hand returning to the original grip is a cancelled edit, even
+          // after a long excursion. Preserve redo and avoid smoothing the shape.
+          if (changed) {
+            changed = limited.value = false
+            preview = work.value
+            measure(preview)
+            studio.display(c)
+          }
+          return
+        }
         if (c.opening < 1) {
           const depth = (p.y - grip.y) / Math.min(110, grip.scale * 2.15)
-          if (depth <= 0 && !changed) return
           preview = { ...work.value, clay: press(c, depth) }
         } else {
-          const motion = displacement(grip, p)
           const result = shape(c, motion)
           limited.value = result.limited
           preview = {
@@ -418,7 +428,7 @@ export function useWorkshop() {
         }
         changed = true
         measure(preview)
-        studio.display(preview.clay)
+        studio.preview(preview.clay)
       },
       end() {
         painter.end()

@@ -61,6 +61,7 @@ export class Studio {
   private diameter = 0
   private slowFrames = 0
   private displayed?: Clay
+  private pendingClay?: Clay
   private nativeRatio = 1
   private zoom = 1
   pitch = PITCH
@@ -94,7 +95,15 @@ export class Studio {
     this.visibility()
   }
 
+  // Keep input sampling independent from mesh upload. Only the last shape
+  // can be shown in a frame, but a committed shape always applies immediately.
+  preview(c: Clay) {
+    this.pendingClay = c
+    this.dirty = true
+  }
+
   display(c: Clay) {
+    this.pendingClay = undefined
     if (this.displayed === c) {
       this.dirty = true
       return
@@ -256,6 +265,7 @@ export class Studio {
   }
 
   render() {
+    if (this.pendingClay) this.display(this.pendingClay)
     this.renderer.render(this.scene, this.camera)
     this.dirty = false
   }

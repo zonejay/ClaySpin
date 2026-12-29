@@ -107,6 +107,9 @@ export class Controls {
     const prev = this.pointers.get(e.pointerId)
     if (!prev) return
     const p = this.point(e)
+    // A pointerup often repeats the final pointermove. Do not rework the
+    // same piece of clay twice (particularly visible with a wet sponge).
+    if (p.x === prev.x && p.y === prev.y) return
     this.pointers.set(e.pointerId, p)
     if (this.grip) {
       this.actions.move(this.grip, p)
