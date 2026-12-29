@@ -82,6 +82,9 @@ async function play(browser, mobile) {
   const { width, height } = viewport
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
   page.on('response', (response) => {
     if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
   })
@@ -165,7 +168,8 @@ async function play(browser, mobile) {
   await delay(800)
   await drag(width / 2 + 3.83 * scale, height / 2 - 3.35 * scale, 0.92 * scale, 0)
   const flared = await read()
-  assert.notEqual(flared, pulled)
+  const mouth = (reading) => Number(reading.match(/口径\s*([\d.]+)/)?.[1])
+  assert.ok(mouth(flared) > mouth(pulled) + 1, flared)
   await delay(300)
   assert.equal(await read(), flared)
   await shot('rim')
@@ -174,10 +178,15 @@ async function play(browser, mobile) {
     const gl = canvas.getContext('webgl2')
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''
-    return { software: /SwiftShader|llvmpipe/i.test(renderer), pixels: [canvas.width, canvas.height] }
+    return {
+      asset: document.querySelector('script[type="module"][src]')?.getAttribute('src'),
+      software: /SwiftShader|llvmpipe/i.test(renderer),
+      pixels: [canvas.width, canvas.height],
+    }
   })
   const frames = drags.flatMap((d) => d.frames)
   const moves = drags.flatMap((d) => d.moves)
+  assert.ok(frames.length && moves.length && idle.frames.length, 'No usable input or frame samples')
   const hz = (values) => Math.round((10000 * values.length) / values.reduce((acc, x) => acc + x, 0)) / 10
   report('ClaySpin-' + name, {
     ...stats,
@@ -189,17 +198,58 @@ async function play(browser, mobile) {
     moveP95: percentile(moves, 0.95),
     sizes: [opened, pulled, flared].map((s) => s.match(/[\d.]+ cm/g)?.slice(0, 2)),
   })
+  await click('暂停转盘')
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('canvas')
+    const pixelRatio = Math.min(devicePixelRatio, innerWidth < 650 ? 1.6 : 1.8)
+    return canvas.width === Math.floor(innerWidth * pixelRatio)
+  })
+  await click('启动转盘')
   await click('修坯')
   await shot('trim')
+  if (mobile) {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await shot('small')
+    const y = await page.locator('.dock button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const r = button.getBoundingClientRect()
+        return r.y + r.height / 2
+      }),
+    )
+    assert.ok(Math.max(...y) - Math.min(...y) < 1, 'Trim buttons should fit on one row')
+    assert.equal(await read(), flared)
+    await page.setViewportSize(viewport)
+  }
   await click('定型')
   await button('入窑').waitFor()
+  await click('青瓷绿')
+  await drag(width / 2 + 1.8 * scale, height / 2, 0, 1.9 * scale)
+  assert.ok(await button('流釉').isEnabled())
   await shot('glaze')
   if (mobile) {
     await page.setViewportSize({ width: 844, height: 390 })
     await delay(750)
     await shot('landscape')
+    await page.setViewportSize(viewport)
   }
+  await click('入窑')
+  await click('跳过')
+  await click('开窑')
+  await page.locator('.ticket.result').waitFor()
+  await delay(700)
+  await shot('fired')
+  if (!mobile) {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await shot('tablet')
+    const card = await page.locator('.ticket.result').boundingBox()
+    assert.ok(card.y + card.height < 205 && Math.abs(card.x + card.width / 2 - 384) < 1)
+    await page.setViewportSize(viewport)
+  }
+  await click('交付')
+  await button('下一单').waitFor()
+  assert.ok(Number(await page.locator('.coins').innerText()) > 0)
   report('Layout-' + name, [...layout])
+  assert.deepEqual([...layout], [])
   assert.deepEqual(errors, [])
   await page.close()
 }
