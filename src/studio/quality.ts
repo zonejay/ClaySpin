@@ -1,13 +1,18 @@
+// At most one step down in the touch preview until the viewport changes
+// or the regular renderer has enough headroom for a fresh trial.
+const PREVIEW_DEBT = 0.14
+
 // Use accumulated frame time so 60/30 Hz displays, isolated long frames
 // and alternating fast/slow frames all give a stable decision.
 export class MotionQuality {
   reduced = false
   private debt = 0
   private fastFrames = 0
+  private previewDebt = 0
 
   reset() {
     this.reduced = false
-    this.debt = this.fastFrames = 0
+    this.debt = this.fastFrames = this.previewDebt = 0
   }
 
   sample(dt: number, wetPreview = false) {
@@ -25,10 +30,18 @@ export class MotionQuality {
     }
   }
 
-  ratio(native: number, width: number, height: number) {
-    // Keep the rim at CSS resolution through 1440×900. Large and high-DPI
-    // displays can drop excess pixels without shrinking the HTML controls.
+  sampleTouchPreview(dt: number) {
+    // A single capture, tab switch or first audio unlock can take several
+    // frames. Limit its weight and let normal frames pay it back.
+    if (dt <= 0 || this.previewDebt >= PREVIEW_DEBT) return
+    this.previewDebt = Math.max(0, this.previewDebt + Math.min(dt, 0.05) - 0.019)
+  }
+
+  ratio(native: number, width: number, height: number, touchPreview = false) {
+    // Small touch screens can afford the full phone resolution for the
+    // layered preview. Keep the existing pixel budget and fallback floor.
+    const limit = touchPreview && this.previewDebt < PREVIEW_DEBT ? 1.6 : 1.15
     const budget = Math.sqrt(1_300_000 / (width * height))
-    return Math.min(native, Math.max(0.9, Math.min(1.15, budget)))
+    return Math.min(native, Math.max(0.9, Math.min(limit, budget)))
   }
 }

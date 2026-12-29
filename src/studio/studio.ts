@@ -265,13 +265,19 @@ export class Studio {
     )
   }
 
+  private get canPreview() {
+    return !this.cameraMoved && !this.effectsActive && this.supportsTurning
+  }
+
   private tick = (time: number) => {
     const dt = Math.min(0.3, (time - (this.last || time)) / 1000)
     const working = this.bench.metal.visible
     // The fast layer's own timings cannot tell us that WebGL recovered.
     // Allow another trial on resize or when returning to the regular scene.
-    if (working && (this.spinning || this.frozen) && !this.turning?.active)
-      this.quality.sample(dt, this.supportsTurning)
+    if (working && (this.spinning || this.frozen)) {
+      if (!this.turning?.active) this.quality.sample(dt, this.supportsTurning)
+      else if (this.touchViewport) this.quality.sampleTouchPreview(dt)
+    }
     // Keep the same buffer across successive grips while the wheel turns.
     // Pausing or viewing a finished piece restores full detail.
     const lightweight = working && this.quality.reduced && (this.frozen || this.spinning)
@@ -280,7 +286,7 @@ export class Studio {
       this.dirty = true
     }
     const ratio = lightweight
-      ? this.quality.ratio(this.nativeRatio, this.width, this.height)
+      ? this.quality.ratio(this.nativeRatio, this.width, this.height, this.touchViewport && this.canPreview)
       : this.nativeRatio
     if (this.renderer.getPixelRatio() !== ratio) {
       this.renderer.setPixelRatio(ratio)
@@ -314,7 +320,7 @@ export class Studio {
       this.invalidateBackdrop()
     }
     const wet = this.pendingClay ?? this.displayed
-    if (wet && this.lightweight && !this.cameraMoved && !this.effectsActive && this.supportsTurning) {
+    if (wet && this.lightweight && this.canPreview) {
       try {
         this.turning ??= new TurningLayer(this, this.backdrop)
         this.turning.draw(wet)
