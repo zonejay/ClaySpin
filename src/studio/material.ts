@@ -82,6 +82,9 @@ void main() {
   float window = smoothstep(-0.2,0.62,-reflected.x) * smoothstep(-0.35,0.4,reflected.y);
   float rim = max(dot(N,normalize(vec3(0.55,0.37,-0.84))),0.);
   vec3 gloss = vec3(1.,0.92,0.8) * (0.32*wet + 0.11*window + sky*0.048 + 0.29*pow(rim,4.) + fresnel*0.12);
+  float sparkle = pow(max(0.,dot(N,normalize(sun+eye))),240.);
+  float slick = (0.3 + 0.7*medium.r) * smoothstep(-0.1,0.76, -reflected.x);
+  gloss += (sparkle * 0.24 + slick*0.086) * vec3(1.,0.93,0.84);
   vec3 bisque = tint * vec3(0.78,0.85,0.88) + vec3(0.21,0.195,0.164) + 0.045 * grainy;
   if (body > 1.5) {
     float flecks = 0.07 * smoothstep(0.74,0.95,medium.a) + 0.05*grainy;
