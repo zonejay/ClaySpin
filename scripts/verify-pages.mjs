@@ -289,21 +289,29 @@ async function play(browser, mobile) {
   await delay(2200)
   await shot(mobile ? 'wheel-landscape' : 'wide')
   await continuous(mobile ? 'ClaySpin-phone-landscape' : 'ClaySpin-desktop-1080p', wide)
+  // Tap immediately after the last fast release. A swallowed tap must fail
+  // the check, independently of the renderer restoring its full detail.
   await click('暂停转盘')
-  await page.waitForFunction(() => {
-    const canvas = document.querySelector('canvas')
-    const pixelRatio = Math.min(devicePixelRatio, innerWidth < 650 ? 1.6 : 1.8)
-    return (
-      canvas.width === Math.floor(innerWidth * pixelRatio) &&
-      canvas.height === Math.floor(innerHeight * pixelRatio) &&
-      getComputedStyle(canvas).opacity === '1' &&
-      !document.querySelector('canvas[aria-hidden]:not([hidden])')
-    )
-  })
+  await button('启动转盘').waitFor()
+  const fullDetail = (size) =>
+    page.waitForFunction(({ width, height }) => {
+      const canvas = document.querySelector('canvas')
+      const pixelRatio = Math.min(devicePixelRatio, width < 650 ? 1.6 : 1.8)
+      return (
+        canvas.width === Math.floor(width * pixelRatio) &&
+        canvas.height === Math.floor(height * pixelRatio) &&
+        getComputedStyle(canvas).opacity === '1' &&
+        !document.querySelector('canvas[aria-hidden]:not([hidden])')
+      )
+    }, size)
+  await fullDetail(wide)
   await page.setViewportSize(viewport)
+  await fullDetail(viewport)
   assert.equal(await read(), flared)
   await click('启动转盘')
+  await button('暂停转盘').waitFor()
   await click('修坯')
+  await button('定型').waitFor()
   await shot('trim')
   if (mobile) {
     await page.setViewportSize({ width: 320, height: 568 })
@@ -357,7 +365,18 @@ const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 })
 try {
-  for (const mobile of [false, true]) await play(browser, mobile)
+  for (const mobile of [false, true]) {
+    try {
+      await play(browser, mobile)
+    } catch (error) {
+      // Include the failed assertion or locator with its source line in
+      // Actions annotations, alongside the completed measurements.
+      report('Check-' + (mobile ? 'phone' : 'desktop'), {
+        error: String(error.stack ?? error).slice(0, 2000),
+      })
+      throw error
+    }
+  }
 } finally {
   await browser.close()
 }
