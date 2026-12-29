@@ -1,3 +1,4 @@
+import { TurningLayer } from './turning'
 import { Backdrop } from './backdrop'
 import { MotionQuality } from './quality'
 import { VesselPicker } from './pick'
@@ -63,6 +64,10 @@ export class Studio {
   private fit = 20.6
   private minWidth = 13.8
   private diameter = 0
+  private turning?: TurningLayer
+  private previewFailed = false
+  private cameraMoved = true
+  private effectsActive = false
   private quality = new MotionQuality()
   private lightweight = false
   private displayed?: Clay
@@ -124,7 +129,7 @@ export class Studio {
   }
 
   present(c: Clay, mode: 'kiln' | 'admire' | 'wheel', orderId: OrderId) {
-    this.backdrop.invalidate()
+    this.invalidateBackdrop()
     const { metal, fixed, plinth, board, stand } = this.bench
     const kiln = mode === 'kiln',
       finished = mode === 'admire'
@@ -192,8 +197,9 @@ export class Studio {
     this.updateCamera()
   }
 
-  private updateCamera() {
-    this.backdrop.invalidate()
+  private updateCamera(fitting = false) {
+    if (fitting) this.backdrop.invalidate()
+    else this.invalidateBackdrop()
     const halfH = this.height / this.scale / 2
     const halfW = this.width / this.scale / 2
     const eye = this.clay.material.uniforms.eye.value as Vector3
@@ -246,10 +252,24 @@ export class Studio {
     if (!document.hidden) this.frame = requestAnimationFrame(this.tick)
   }
 
+  private get supportsTurning() {
+    const { dry, painted } = this.clay.material.uniforms
+    return (
+      !this.previewFailed &&
+      this.width >= 960 &&
+      this.bench.metal.visible &&
+      dry.value === 0 &&
+      painted.value === 0
+    )
+  }
+
   private tick = (time: number) => {
     const dt = Math.min(0.3, (time - (this.last || time)) / 1000)
     const working = this.bench.metal.visible
-    if (working && this.spinning) this.quality.sample(dt)
+    // The fast layer's own timings cannot tell us that WebGL recovered.
+    // Allow another trial on resize or when returning to the regular scene.
+    if (working && (this.spinning || this.frozen) && !this.turning?.active)
+      this.quality.sample(dt, this.supportsTurning)
     // Keep the same buffer across successive grips while the wheel turns.
     // Pausing or viewing a finished piece restores full detail.
     const lightweight = working && this.quality.reduced && (this.frozen || this.spinning)
@@ -273,24 +293,42 @@ export class Studio {
       const t = error * this.scale < 0.45 ? 1 : 1 - Math.exp(-dt * 11)
       this.span = mix(this.span, desired, t)
       this.center = mix(this.center, this.focus, t)
-      this.updateCamera()
+      this.updateCamera(true)
     }
     if (this.spinning && this.speed > 0) {
       this.bench.wheel.rotation.y += dt * this.speed
       this.dirty = true
     }
     this.onFrame?.(time, dt)
-    if (this.effects.update(dt)) this.dirty = true
+    this.effectsActive = this.effects.update(dt)
+    if (this.effectsActive) this.dirty = true
     if (this.dirty || this.oakVersion !== this.bench.oak.version) this.render()
     this.frame = requestAnimationFrame(this.tick)
   }
 
   render() {
-    if (this.pendingClay) this.display(this.pendingClay)
     if (this.oakVersion !== this.bench.oak.version) {
       this.oakVersion = this.bench.oak.version
-      this.backdrop.invalidate()
+      this.invalidateBackdrop()
     }
+    const wet = this.pendingClay ?? this.displayed
+    if (wet && this.lightweight && !this.cameraMoved && !this.effectsActive && this.supportsTurning) {
+      try {
+        this.turning ??= new TurningLayer(this, this.backdrop)
+        this.turning.draw(wet)
+        this.dirty = false
+        return
+      } catch (error) {
+        // Canvas2D can be unavailable even with a working WebGL context.
+        this.turning?.dispose()
+        this.turning = undefined
+        this.previewFailed = true
+        console.warn('Falling back to WebGL for wet clay', error)
+      }
+    }
+    if (this.pendingClay) this.display(this.pendingClay)
+    this.cameraMoved = false
+    this.turning?.hide()
     // Use a light index only for this draw. Input, painting, portraits and
     // STL exports continue to access the exact same full-resolution mesh.
     const surface: Mesh = this.clay
@@ -306,6 +344,8 @@ export class Studio {
 
   invalidateBackdrop = () => {
     this.backdrop.invalidate()
+    this.cameraMoved = true
+    this.turning?.invalidate()
     this.dirty = true
   }
 
@@ -328,6 +368,7 @@ export class Studio {
     this.grain.dispose()
     this.glaze.dispose()
     this.replica.dispose()
+    this.turning?.dispose()
     this.backdrop.dispose()
     this.bench.oak.dispose()
     this.renderer.dispose()

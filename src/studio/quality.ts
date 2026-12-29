@@ -10,15 +10,18 @@ export class MotionQuality {
     this.debt = this.fastFrames = 0
   }
 
-  sample(dt: number) {
+  sample(dt: number, desktopPreview = false) {
     if (dt <= 0) return
     if (this.reduced) {
       // Require sustained spare time before spending it on more pixels.
       this.fastFrames = Math.max(0, this.fastFrames + (dt < 0.022 ? 1 : -8))
       if (this.fastFrames >= 120) this.reset()
     } else {
-      this.debt = Math.max(0, this.debt + Math.min(dt, 0.068) - 0.035)
-      if (this.debt >= 0.12) this.reduced = true
+      // Aim higher when a dedicated wet-clay preview is available. Leave
+      // room for shader warmup before switching a capable GPU to software.
+      const budget = desktopPreview ? 0.022 : 0.035
+      this.debt = Math.max(0, this.debt + Math.min(dt, 0.068) - budget)
+      if (this.debt >= (desktopPreview ? 0.19 : 0.12)) this.reduced = true
     }
   }
 

@@ -30,3 +30,15 @@ it('小屏保持清晰，桌面限制像素总量，窗口变化后重新采样'
   q.reset()
   expect(q.reduced).toBe(false)
 })
+
+it('桌面持续低于目标帧率后使用湿坯预览，启动及偶发延迟不触发', () => {
+  const q = new MotionQuality()
+  for (let i = 0; i < 3; i++) q.sample(0.2, true)
+  for (let i = 0; i < 180; i++) q.sample(i % 18 === 0 ? 1 / 30 : 1 / 60, true)
+  expect(q.reduced).toBe(false)
+  for (let i = 0; i < 20; i++) q.sample(1 / 30, true)
+  expect(q.reduced).toBe(true)
+  q.reset()
+  for (let i = 0; i < 10; i++) q.sample(1 / 19.5, true)
+  expect(q.reduced).toBe(true)
+})

@@ -33,7 +33,7 @@ const common = /* glsl */ `
 varying vec3 local, world, n;
 varying vec2 st;
 uniform sampler2D grain;
-uniform float radius, stand;
+uniform float radius, stand, decals;
 `
 const table =
   common +
@@ -80,14 +80,21 @@ void main() {
   base += -0.17*cut + 0.087*edge;
   float slip = smoothstep(0.8,0.97,stains+0.21*lines+dust.b*0.062+0.15*beads);
   base += 0.036*sin(12.6*r + 0.8*stains) * (1. - smoothstep(0.3,0.9,beads));
-  base = mix(base, vec3(0.66,0.48,0.345), slip*0.7);
-  base = mix(base, vec3(0.71,0.46,0.32), (1.-smoothstep(radius,radius+0.8,r+lines*0.35))*0.68);
-  base *= 0.5 + 0.5*smoothstep(radius-0.06,radius+0.22,r);
-  base *= 0.67 + 0.33*smoothstep(radius-0.5,radius+1.23,r * 0.96);
-  base *= 0.78 + 0.22*smoothstep(radius-0.56,radius+1.9,length(world.xz-vec2(1.4,0.26)));
+  // The desktop preview caches metal and moving slip separately.
+  if (decals < 0.) {
+    gl_FragColor = vec4(vec3(0.66,0.48,0.345) * slip * 0.7, slip*0.7);
+    return;
+  }
+  if (decals > 0.) {
+    base = mix(base, vec3(0.66,0.48,0.345), slip*0.7);
+    base = mix(base, vec3(0.71,0.46,0.32), (1.-smoothstep(radius,radius+0.8,r+lines*0.35))*0.68);
+    base *= 0.5 + 0.5*smoothstep(radius-0.06,radius+0.22,r);
+    base *= 0.67 + 0.33*smoothstep(radius-0.5,radius+1.23,r * 0.96);
+    base *= 0.78 + 0.22*smoothstep(radius-0.56,radius+1.9,length(world.xz-vec2(1.4,0.26)));
+  }
   base += 0.13 * smoothstep(8.32,8.39,r);
   float tick = (1.-smoothstep(0.072,0.1,abs(p.x)))*smoothstep(7.63,7.68,p.y);
-  gl_FragColor = vec4(mix(base,vec3(1.,0.98,0.875),tick),1.);
+  gl_FragColor = vec4(mix(base,vec3(1.,0.98,0.875),tick * decals),1.);
 }`
 
 export function makeBench(scene: Scene, grain: DataTexture) {
@@ -96,7 +103,8 @@ export function makeBench(scene: Scene, grain: DataTexture) {
   oak.anisotropy = 4
   const radius = { value: 3 }
   const stand = { value: 8.6 }
-  const uniforms = { stand, oak: { value: oak }, grain: { value: grain }, radius }
+  const decals = { value: 1 }
+  const uniforms = { decals, stand, oak: { value: oak }, grain: { value: grain }, radius }
   const board = new Mesh(
     new PlaneGeometry(160, 45),
     new ShaderMaterial({ transparent: true, uniforms, vertexShader, fragmentShader: table }),
@@ -202,7 +210,7 @@ export function makeBench(scene: Scene, grain: DataTexture) {
         vec3 c = vec3(0.65,0.615,0.57)*light*(0.59+0.41*smoothstep(-1.1,-0.2,local.y));
         c += dust*0.047 + streak*0.076;
         c += 0.22*smoothstep(-0.24,-0.08,local.y);
-        c += 0.54 * (1.-smoothstep(0.07,0.1,abs(local.x)))*step(0.,local.z)*smoothstep(-0.53,-0.5,local.y);
+        c += 0.54 * decals * (1.-smoothstep(0.07,0.1,abs(local.x)))*step(0.,local.z)*smoothstep(-0.53,-0.5,local.y);
         gl_FragColor=vec4(c,1.);
       }
     `,
@@ -306,5 +314,5 @@ export function makeBench(scene: Scene, grain: DataTexture) {
   plinth.add(top)
   scene.add(plinth)
   plinth.visible = false
-  return { props, wheel, radius, oak, metal, fixed, plinth, board, fascia, stand }
+  return { props, wheel, disk, drops, decals, radius, oak, metal, fixed, plinth, board, fascia, stand }
 }
