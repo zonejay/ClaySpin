@@ -195,7 +195,7 @@ const {
           ><button class="primary" @click="restart(pending)">开始新作</button>
         </div>
       </Modal>
-      <div v-if="message && hint && !contact" class="guide" :style="{ top: caption + 'px' }">
+      <div v-if="message && hint && !contact" class="guide" :style="{ '--caption': caption + 'px' }">
         <Hand :size="20" />{{ message }}
         <button aria-label="跳过引导" @click="guide(false)"><X :size="16" /></button>
       </div>

@@ -56,7 +56,26 @@ test('手机触屏自由创作，草稿恢复、双指操作、保存与下一�
   await tap('回正')
   await tap('修坯')
   await shot('trim')
+  await page.setViewportSize({ width: 320, height: 568 })
+  const tools = await page.locator('.trim .dock button').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { top, height, left, width } = node.getBoundingClientRect()
+      return { y: top + height / 2, left, width, height }
+    }),
+  )
+  expect(tools).toHaveLength(7)
+  for (const tool of tools) {
+    expect(Math.abs(tool.y - tools[0].y)).toBeLessThan(1)
+    expect(Math.min(tool.width, tool.height)).toBeGreaterThanOrEqual(44)
+    expect(tool.left).toBeGreaterThanOrEqual(0)
+    expect(tool.left + tool.width).toBeLessThanOrEqual(320)
+  }
+  const readout = (await page.locator('output').boundingBox())!
+  expect(readout.y).toBeGreaterThan(568 * 0.68)
+  await expect(page.locator('output')).toHaveText(pinched)
+  await shot('trim-small')
   await tap('定型')
+  await page.setViewportSize({ width: 390, height: 844 })
   await expect(button('笔刷')).toBeVisible()
   await tap('青瓷绿')
   await drag(282, 369, -5, 173)

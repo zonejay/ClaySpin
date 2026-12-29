@@ -120,6 +120,7 @@ header img {
   width: 44px;
 }
 .guide {
+  top: max(88px, var(--caption));
   pointer-events: none;
 }
 .guide,
@@ -703,8 +704,14 @@ nav .icon {
     bottom: calc(var(--safe) + 82px);
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 1110px) {
   .guide {
+    top: max(80px, var(--caption));
+  }
+}
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1110px) {
+  .guide {
+    top: max(calc(var(--top) + 119px), var(--caption));
     max-width: 96vw;
     font-size: clamp(12px, 3.3vw, 14px);
     gap: 7px;
@@ -886,7 +893,7 @@ nav .icon {
     padding: 10px 14px;
     width: calc(100vw - 24px);
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 10px;
     row-gap: 3px;
     align-items: center;
@@ -922,6 +929,28 @@ nav .icon {
     top: calc(var(--top) + 110px);
   }
 }
+@media (orientation: portrait) and (min-width: 520px) and (max-width: 1110px) {
+  :root {
+    --edge: 20px;
+    --safe: max(20px, env(safe-area-inset-bottom));
+    --top: max(20px, env(safe-area-inset-top));
+  }
+  .result {
+    width: 480px;
+    inset-inline: 0;
+    margin-inline: auto;
+    padding: 12px 20px;
+  }
+  .result p,
+  .result .parts {
+    font-size: 14px;
+  }
+  .tools button,
+  .views button {
+    width: 56px;
+    font-size: 13px;
+  }
+}
 @media (max-width: 390px) {
   .trim .primary svg {
     display: none;
@@ -947,23 +976,17 @@ nav .icon {
   nav .paper {
     padding: 0 6px;
   }
-  .trim .tools button {
-    width: 44px;
+  .trim .tools {
+    padding-inline: 1px;
   }
   .trim .dock {
-    flex-wrap: wrap;
-    justify-content: center;
+    max-width: 100%;
+    gap: 2px;
   }
   .trim .dock .primary {
-    order: -1;
-    min-height: 44px;
-  }
-  .trim .views,
-  .trim .spin {
-    margin-bottom: 46px;
-  }
-  .trim .readout {
-    margin-bottom: 46px;
+    padding: 0 4px;
+    letter-spacing: 0;
+    font-size: 14px;
   }
   .trim .readout small {
     display: none;
@@ -997,7 +1020,7 @@ nav .icon {
     bottom: calc(var(--safe) + 67px);
   }
 }
-@media (min-width: 761px) and (max-width: 930px) {
+@media (orientation: landscape) and (min-width: 761px) and (max-width: 930px) {
   .spin {
     font-size: 0;
     gap: 0;
@@ -1014,7 +1037,7 @@ nav .icon {
     padding: 0 14px;
   }
 }
-@media (min-width: 761px) and (max-height: 800px) {
+@media (orientation: landscape) and (min-width: 761px) and (max-height: 800px) {
   .glaze .palette {
     left: var(--edge);
     transform: none;
@@ -1095,7 +1118,7 @@ nav .icon {
     font-size: 12px;
     gap: 5px;
     /* The step tracker is hidden here. Use its row instead of covering a tall rim. */
-    top: 8px !important;
+    top: 8px;
     left: calc(50% - 52px);
     max-width: calc(100vw - 312px - 2 * var(--edge));
     white-space: normal;

@@ -58,6 +58,12 @@ test('拖出茶盏、修坯、施釉、交付，重开原作并复制', async ({
   await page.getByLabel('作品名').blur()
   await page.waitForTimeout(1000)
   await shot('fired')
+  await page.setViewportSize({ width: 768, height: 1024 })
+  const card = (await page.locator('.ticket.result').boundingBox())!
+  expect(Math.abs(card.x + card.width / 2 - 384)).toBeLessThan(1)
+  expect(card.y + card.height).toBeLessThan(1024 * 0.2)
+  await shot('fired-tablet')
+  await page.setViewportSize({ width: 1440, height: 900 })
   const download = page.waitForEvent('download')
   await click('导出')
   const file = await download

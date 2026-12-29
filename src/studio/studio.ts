@@ -165,9 +165,9 @@ export class Studio {
   }
 
   private get framing() {
-    const narrow = this.width <= 760 && this.width < this.height
+    const narrow = this.width <= 1110 && this.width <= this.height
     const gap = Math.min(438, this.height * 0.64)
-    const clearWidth = this.width > 760 ? this.width - (this.width < 1000 ? 220 : 300) : this.width
+    const clearWidth = narrow ? this.width : this.width - (this.width < 1000 ? 220 : 300)
     const clearHeight = narrow ? this.height - gap : this.height * 0.74
     const extent = this.subjectHeight * Math.cos(this.pitch) + this.diameter * Math.sin(this.pitch)
     return Math.max(

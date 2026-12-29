@@ -469,10 +469,7 @@ export function useWorkshop() {
       const guideHeight = Math.max(c.height, showOutline.value ? (order.value?.height ?? 0) : 0)
       const r = c.opening ? c.radius[c.radius.length - 1] : 0
       const roof = studio.project(0, guideHeight, -r).y
-      caption.value = Math.max(
-        innerWidth < 761 ? 131 : innerWidth < 1111 ? 80 : 88,
-        Math.round(roof - (c.opening ? 76 : 130)),
-      )
+      caption.value = Math.round(roof - (c.opening ? 76 : 130))
     }
     window.addEventListener('keydown', keys)
     window.addEventListener('pointerdown', unlock, true)
