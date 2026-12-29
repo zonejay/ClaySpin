@@ -1,10 +1,11 @@
 import { blank } from '../model/glaze'
-import { lump } from '../model/clay'
+import { clayFor, type OrderId } from './orders'
 
 export type Stage = 'throw' | 'trim' | 'bisque' | 'glaze' | 'kiln' | 'reveal' | 'admire'
 export type TrimTool = 'sponge' | 'knife'
 
-export function newPiece() {
-  return { clay: lump(), cut: false, layer: blank() }
+export function newPiece(orderId: OrderId = 'cup') {
+  const id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+  return { id, orderId, clay: clayFor(orderId), cut: false, layer: blank() }
 }
 export type Piece = ReturnType<typeof newPiece>

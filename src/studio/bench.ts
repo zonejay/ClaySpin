@@ -35,7 +35,7 @@ void main() {
   c += sun*vec3(0.12,0.12,0.1) + 0.14 * (1.-smoothstep(-21.,-4.,p.y));
   c *= castLight * mix(0.36,1.,occlusion);
   c *= 1. - smoothstep(5.,21.,p.y)*0.23;
-  gl_FragColor = vec4(c,1.);
+  gl_FragColor = vec4(c,smoothstep(-22.5,-20.,p.y));
 }`
 
 const steel = common + /* glsl */`
@@ -72,13 +72,22 @@ export function makeBench(scene: Scene, grain: DataTexture) {
   const radius = { value: 3 }
   const stand = { value: 8.6 }
   const uniforms = { stand, oak: { value: oak }, grain: { value: grain }, radius }
-  const board = new Mesh(new PlaneGeometry(160, 95),
-    new ShaderMaterial({ uniforms, vertexShader, fragmentShader: table }))
+  const board = new Mesh(new PlaneGeometry(160, 45),
+    new ShaderMaterial({ transparent: true, uniforms, vertexShader, fragmentShader: table }))
   board.rotation.x = -Math.PI / 2
-  board.position.set(0, -2.75, 25)
+  board.position.set(0, -2.75, 0)
   const fixed = new Group()
   scene.add(fixed)
-  scene.add(board)
+  const fascia = new Mesh(new PlaneGeometry(160, 95), new ShaderMaterial({ uniforms, vertexShader,
+    fragmentShader: common + `
+      uniform sampler2D oak;
+      void main() {
+        vec3 wood = texture2D(oak,world.xy / 52.0).rgb;
+        float bevel = smoothstep(-3.1,-2.74,world.y);
+        gl_FragColor = vec4(wood * (0.55 + bevel*0.6),1.);
+      }` }))
+  fascia.position.set(0, -50.25, 22.5)
+  scene.add(board, fascia)
 
   const pan = turned([[8.55,-2.74],[8.83,-2.67],[9.25,-2.4],[9.92,-1.49],[9.97,-1.33],
     [9.87,-1.18],[9.67,-1.12],[9.58,-1.17],[9.5,-1.31],[9.25,-1.87],[8.72,-2.22],[8,-2.3],[0,-2.3]], '#52615c')
@@ -114,5 +123,5 @@ export function makeBench(scene: Scene, grain: DataTexture) {
   plinth.add(top)
   scene.add(plinth)
   plinth.visible = false
-  return { wheel, radius, oak, metal, fixed, plinth, board, stand }
+  return { wheel, radius, oak, metal, fixed, plinth, board, fascia, stand }
 }

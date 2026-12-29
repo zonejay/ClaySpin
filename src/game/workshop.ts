@@ -1,10 +1,11 @@
-import { computed, useTemplateRef, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, watch, useTemplateRef, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { dimensions, clamp, press, shape, sample } from '../model/clay'
 import { Controls, displacement, type Contact } from '../studio/controls'
-import { Studio, type Point, type View } from '../studio/studio'
+import { Studio, type Point, type Projection, type View } from '../studio/studio'
 import { History } from './history'
 import { nextStage, progress, temperature } from './firing'
 
+import { findOrder, type OrderId } from './orders'
 import { usePainter } from './painter'
 import { carve, sponge } from '../model/trim'
 import { newPiece, type Piece, type Stage, type TrimTool } from './piece'
@@ -21,7 +22,27 @@ export function useWorkshop() {
   const anchor = ref(340)
   const past = ref(false), future = ref(false)
   const work = shallowRef(newPiece())
+  const order = computed(() => findOrder(work.value.orderId))
+  const outline = ref(false)
+  const projection = shallowRef<Projection>({x:0, y:0, scale:1, pitch:0})
   const painter = usePainter(work)
+  const choosing = ref(false)
+  const pending = ref<OrderId>()
+  const measures = ref(true)
+  const showOutline = computed(() => outline.value && order.value && ['throw','trim'].includes(stage.value))
+
+  function fit() {
+    const guide = showOutline.value ? order.value : undefined
+    studio.fitClay(work.value.clay, false, guide?.height, guide?.diameter)
+  }
+  watch(showOutline, () => { if (['throw','trim'].includes(stage.value)) fit() })
+
+  function choose(id: OrderId) {
+    choosing.value = false
+    if (id === work.value.orderId) return
+    if (work.value.clay.opening > 0) pending.value = id
+    else restart(id)
+  }
   const dims = computed(() => dimensions(work.value.clay))
   let history = new History(work.value)
   let studio: Studio
@@ -43,6 +64,7 @@ export function useWorkshop() {
     stage.value = next
     const mode = next === 'admire' ? 'admire' : (next === 'kiln' || next === 'reveal') ? 'kiln' : 'wheel'
     studio.present(work.value.clay, mode)
+    if (next === 'throw' || next === 'trim') fit()
     if (next === 'kiln') studio.view('home')
     elapsed = heat.value = 0
     if (next === 'glaze') {
@@ -54,9 +76,14 @@ export function useWorkshop() {
     studio.invalidate()
   }
 
-  function restart() {
+  function restart(id: OrderId = work.value.orderId) {
     controls.clear()
-    history = new History(newPiece())
+    pending.value = undefined
+    outline.value = false
+    painter.color.value = findOrder(id)?.pigment ?? 1
+    painter.paintTool.value = 'dip'
+    trimTool.value = 'sponge'
+    history = new History(newPiece(id))
     show(history.current)
     view('home')
     enter('throw')
@@ -98,7 +125,7 @@ export function useWorkshop() {
     work.value = preview = piece
     studio.display(piece.clay)
     studio.glaze.setLayer(piece.layer)
-    studio.fitClay(piece.clay)
+    fit()
     past.value = history.canUndo
     future.value = history.canRedo
   }
@@ -113,7 +140,7 @@ export function useWorkshop() {
   function reset() {
     controls.clear()
     enter('throw')
-    history.commit(newPiece())
+    history.commit(newPiece(work.value.orderId))
     show(history.current)
     view('home')
   }
@@ -128,7 +155,7 @@ export function useWorkshop() {
   }
 
   function keys(e: KeyboardEvent) {
-    if (e.target instanceof HTMLInputElement) return
+    if (document.querySelector("dialog[open]") || e.target instanceof HTMLInputElement) return
     if (!['throw','trim','glaze'].includes(stage.value)) return
     if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
       e.preventDefault()
@@ -212,6 +239,10 @@ export function useWorkshop() {
         knifeAge += dt
         trim(knife, knife)
       }
+      const current = projection.value
+      const base = studio.project(0,0)
+      if (current.scale !== studio.scale || current.y !== base.y || current.pitch !== studio.pitch || current.x !== base.x)
+        projection.value = { ...base, scale: studio.scale, pitch: studio.pitch }
       anchor.value = Math.round(studio.project(0, preview.clay.height).y)
     }
     window.addEventListener('keydown', keys)
@@ -227,6 +258,6 @@ export function useWorkshop() {
     studio?.dispose()
   })
 
-  return { ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+  return { order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

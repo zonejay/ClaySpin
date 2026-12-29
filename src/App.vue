@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import Silhouette from './components/Silhouette.vue'
+import Modal from './components/Modal.vue'
+import Orders from './components/Orders.vue'
+import Outline from './components/Outline.vue'
 import { temperature } from './game/firing'
 import { glazes } from './model/glaze'
 import { useWorkshop } from './game/workshop'
 import './style.css'
 
-const { restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+const { order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
 
@@ -18,7 +22,27 @@ const { restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTo
     <div class="shade"></div>
     <div v-if="failed" class="paper failure">无法启动 WebGL 2，请开启浏览器硬件加速后刷新，或换用支持 WebGL 2 的浏览器。</div>
     <template v-else>
+      <Outline v-if="showOutline && order" :projection="projection" :order="order"/>
       <header><img src="/seal.svg" alt="">泥间</header>
+      <aside v-if="!['kiln','reveal','bisque','admire'].includes(stage)" class="ticket paper">
+        <button class="change" aria-label="切换委托" @click="choosing = true">
+          <Silhouette v-if="order" :order="order"/><Sprout v-else/>
+          <span><small>{{ order ? '当前委托' : '随心塑造' }}</small><b>{{ order?.title ?? '自由创作' }}</b></span>
+          <ChevronDown :size="18"/>
+        </button>
+        <template v-if="order">
+          <p>“{{ order.brief }}”</p>
+          <div class="sample">
+            <i :style="{ background: glazes[order.pigment-1].color }"></i>{{ glazes[order.pigment-1].name }}
+            <button v-if="stage !== 'glaze'" :aria-pressed="outline" @click="outline = !outline"><ScanLine :size="17"/>目标线</button>
+          </div>
+        </template>
+      </aside>
+      <Orders v-if="choosing" :current="work.orderId" @close="choosing=false" @select="choose"/>
+      <Modal v-if="pending" title="换一团新泥？" @close="pending=undefined">
+        <p>切换后将放下这件尚未保存的作品，作品架里的收藏会保留。</p>
+        <div class="actions"><button @click="pending=undefined">继续制作</button><button class="primary" @click="restart(pending)">开始新作</button></div>
+      </Modal>
       <div v-if="hint && !contact && (stage === 'throw' || stage === 'trim')" class="guide" :style="{ top: Math.max(100, anchor - 130) + 'px' }">
         <Hand :size="20" />{{ stage === 'trim' ? (trimTool === 'knife' ? '按住泥壁，刻下一圈环纹' : '沿泥壁抹一抹，磨平手印') : work.clay.opening < 1 ? '按住泥团顶部，向下压出一个窝' : '捏住泥壁，慢慢向上提拉' }}
         <button aria-label="跳过引导" @click="hint = false"><X :size="16"/></button>
@@ -42,6 +66,7 @@ const { restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTo
         </div>
       </template>
       <div v-if="stage !== 'kiln' && stage !== 'reveal'" class="views paper">
+        <button v-if="stage !== 'admire'" :aria-pressed="measures" @click="measures=!measures"><Ruler/>尺寸</button>
         <button @click="view('front')"><MousePointer2/>正视</button>
         <button @click="view('top')"><CircleDot/>俯视</button>
         <button @click="view('home')"><Scan/>回正</button>
@@ -80,9 +105,9 @@ const { restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTo
       </div>
       <div v-if="stage === 'reveal'" class="dock"><button class="primary" @click="enter('admire')">开窑 <ArrowRight/></button></div>
       <div v-if="stage === 'admire'" class="dock">
-        <button class="primary" @click="restart">再做一次 <ArrowRight/></button>
+        <button class="primary" @click="restart()">再做一次 <ArrowRight/></button>
       </div>
-      <output v-if="work.clay.opening > 0 && !['kiln','reveal'].includes(stage)" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm</output>
+      <output v-if="measures && work.clay.opening > 0 && ['throw','trim'].includes(stage)" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm</output>
     </template>
   </main>
 </template>
