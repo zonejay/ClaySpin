@@ -53,13 +53,20 @@ function frustum(a: number, b: number, h: number) {
 export function volume(c: Clay) {
   const dz = c.height / N
   const floor = bottom(c)
+  // Only the cut through the floor needs interpolation. Each higher
+  // frustum starts on the preceding ring, so reuse that inner radius
+  // across neighbours during the wall-thickness search.
+  const scale = c.opening ** 0.4
+  let lower = c.opening ? inner(c, floor / c.height) : 0
   let result = 0
   for (let i = 1; i <= N; i++) {
     const z = i * dz
     result += frustum(c.radius[i - 1], c.radius[i], dz)
     if (z > floor) {
       const start = Math.max(floor, z - dz)
-      result -= frustum(inner(c, start / c.height), inner(c, i / N), z - start)
+      const upper = Math.max(0.1, c.radius[i] - c.wall[i]) * scale
+      result -= frustum(lower, upper, z - start)
+      lower = upper
     }
   }
   return result
@@ -94,7 +101,8 @@ export function lump(height = 4.1, radius = 3.85): Clay {
 function balance(c: Clay, local?: Float64Array) {
   const original = c.wall.slice()
   let lo = -8,
-    hi = 8
+    hi = 8,
+    error = 0
   for (let pass = 0; pass < 19; pass++) {
     const change = (lo + hi) / 2
     for (let i = 0; i <= N; i++) {
@@ -104,12 +112,12 @@ function balance(c: Clay, local?: Float64Array) {
         c.radius[i] - 0.16,
       )
     }
-    const error = volume(c) / c.mass - 1
+    error = volume(c) / c.mass - 1
     if (Math.abs(error) < 0.0001) return true
     if (error < 0) lo = change
     else hi = change
   }
-  return Math.abs(volume(c) / c.mass - 1) < 0.001
+  return Math.abs(error) < 0.001
 }
 
 // Only the initial solid can be opened. A partial press is persistent.

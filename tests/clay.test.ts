@@ -12,6 +12,23 @@ function check(c: Clay) {
   }
 }
 describe('泥量与壁厚', () => {
+  it('内底在截面之间时，锥形泥壁体积仍与完整圆台之差一致', () => {
+    const frustum = (a: number, b: number, h: number) => (Math.PI * h * (a * a + a * b + b * b)) / 3
+    const clay = lump(9.37)
+    for (let i = 0; i <= N; i++) {
+      clay.radius[i] = 3 + (2 * i) / N
+      clay.wall[i] = 0.7 - (0.25 * i) / N
+    }
+    for (const opening of [0, 0.002, 0.43, 0.85, 1]) {
+      clay.opening = opening
+      const floor = bottom(clay)
+      const gain = opening ** 0.4
+      const base = (2.3 + (2.25 * floor) / clay.height) * gain
+      const bore = frustum(base, 4.55 * gain, clay.height - floor)
+      expect(volume(clay)).toBeCloseTo(frustum(3, 5, clay.height) - bore, 9)
+    }
+  })
+
   it('从实心逐步开孔，保留内底', () => {
     const solid = lump()
     expect(inner(solid, 1)).toBe(0)
