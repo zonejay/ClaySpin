@@ -278,9 +278,14 @@ export class Studio {
       if (!this.turning?.active) this.quality.sample(dt, this.supportsTurning)
       else if (this.touchViewport) this.quality.sampleTouchPreview(dt)
     }
-    // Keep the same buffer across successive grips while the wheel turns.
-    // Pausing or viewing a finished piece restores full detail.
-    const lightweight = working && this.quality.reduced && (this.frozen || this.spinning)
+    const desired = this.framing
+    const fitting = !this.frozen && (this.center !== this.focus || this.span !== desired)
+    // A pull on a paused wheel still animates the camera on release. Keep
+    // the touch preview through that move, then draw one full WebGL frame.
+    const lightweight =
+      working &&
+      this.quality.reduced &&
+      (this.frozen || this.spinning || (this.touchViewport && fitting && this.canPreview))
     if (lightweight !== this.lightweight) {
       this.lightweight = lightweight
       this.dirty = true
@@ -293,8 +298,7 @@ export class Studio {
       this.dirty = true
     }
     this.last = time
-    const desired = this.framing
-    if (!this.frozen && (this.center !== this.focus || this.span !== desired)) {
+    if (fitting) {
       // A subpixel tail kept invalidating the table long after the wheel
       // looked steady. End the transition exactly on the fitted camera.
       const error = Math.abs(this.center - this.focus) + Math.abs(this.span - desired) / 2
