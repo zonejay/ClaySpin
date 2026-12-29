@@ -201,10 +201,38 @@ async function play(browser, mobile) {
     sizes: [opened, pulled, flared].map((s) => s.match(/[\d.]+ cm/g)?.slice(0, 2)),
   })
 
+  // Feed touch or mouse input faster than 60 Hz, with a bounded backlog.
+  async function stream(x, y, factor, duration) {
+    let dispatched = 0
+    const start = performance.now()
+    const pending = new Set()
+    while (performance.now() - start < duration) {
+      const t = (performance.now() - start) * 0.004
+      const px = x + factor * 42 * Math.sin(t)
+      const py = y - factor * 40 * (1 - Math.cos(t))
+      const event = mobile
+        ? touch('touchMove', px, py)
+        : session.send('Input.dispatchMouseEvent', {
+            type: 'mouseMoved',
+            x: px,
+            y: py,
+            button: 'left',
+            buttons: 1,
+            pointerType: 'mouse',
+          })
+      pending.add(event)
+      dispatched++
+      event.then(() => pending.delete(event))
+      if (pending.size >= 5) await Promise.race(pending)
+      await delay(9)
+    }
+    await Promise.all(pending)
+    return dispatched
+  }
+
   async function continuous(label, screen) {
     // Keep the short opening/pulling/flaring benchmark above comparable
-    // across releases. Stream touch or mouse input faster than 60 Hz and
-    // bound the backlog instead of waiting for a paint after every move.
+    // across releases.
     // The upright phone is width-limited. The wide phone fits the whole
     // 20.6 cm studio view. Trace the same path in clay space at each size.
     const resized = screen.height / height
@@ -224,29 +252,7 @@ async function play(browser, mobile) {
       }
       await page.locator('.contact').waitFor()
       await sample()
-      const start = performance.now()
-      const pending = new Set()
-      while (performance.now() - start < 4000) {
-        const t = (performance.now() - start) * 0.004
-        const px = x + factor * 42 * Math.sin(t)
-        const py = y - factor * 40 * (1 - Math.cos(t))
-        const event = mobile
-          ? touch('touchMove', px, py)
-          : session.send('Input.dispatchMouseEvent', {
-              type: 'mouseMoved',
-              x: px,
-              y: py,
-              button: 'left',
-              buttons: 1,
-              pointerType: 'mouse',
-            })
-        pending.add(event)
-        dispatched++
-        event.then(() => pending.delete(event))
-        if (pending.size >= 5) await Promise.race(pending)
-        await delay(9)
-      }
-      await Promise.all(pending)
+      dispatched += await stream(x, y, factor, 4000)
       const result = await sample()
       assert.ok(result.frames.length && result.moves.length, 'Missing sustained drag samples')
       assert.notEqual(await read(), flared, 'The continuous stroke must reshape the cup')
@@ -354,6 +360,47 @@ async function play(browser, mobile) {
   await click('交付')
   await button('下一单').waitFor()
   assert.ok(Number(await page.locator('.coins').innerText()) > 0)
+  if (mobile) {
+    // Exercise the opt-in measurement page on the deployed site. Its own
+    // clock runs for 30 s. The independent observer also sees the small
+    // lead-in and tail, so the two rates need not match to the decimal.
+    const trial = new URL(site)
+    trial.searchParams.set('fps', '1')
+    await page.goto(trial.href, { waitUntil: 'networkidle' })
+    await click('准备好了')
+    await delay(2200)
+    const before = await read()
+    const x = width / 2 + 3.1 * scale,
+      y = height / 2 - 1.3 * scale
+    await touch('touchStart', x, y)
+    await page.locator('.contact').waitFor()
+    await sample()
+    const dispatched = await stream(x, y, scale / (900 / 20.6), 30600)
+    const data = await sample()
+    assert.ok(data.moves.length && data.frames.length, 'No touch trial samples')
+    assert.notEqual(await read(), before, 'The trial must reshape the cup')
+    await touch('touchEnd')
+    await page.getByRole('dialog', { name: '连续拉坯结果' }).waitFor()
+    const rate = Number(await page.locator('.score b').textContent())
+    const windows = (await page.locator('.windows b').allTextContents()).map(Number)
+    assert.equal(windows.length, 6)
+    const independent = hz(data.frames)
+    report('ClaySpin-phone-trial', {
+      emulated: true,
+      seconds: 30,
+      dragHz: rate,
+      windows,
+      observerHz: independent,
+      dispatched,
+      moves: data.moves.length,
+      frameP95: percentile(data.frames, 0.95),
+      over25ms: data.frames.filter((t) => t > 25).length,
+    })
+    assert.ok(Math.abs(rate - independent) < 2, 'Trial disagrees with frame observer')
+    await click('回游戏')
+    await button('下一单').waitFor()
+    assert.ok(Number(await page.locator('.coins').innerText()) > 0, 'Trial overwrote saved game')
+  }
   report('Layout-' + name, [...layout])
   assert.deepEqual([...layout], [])
   assert.deepEqual(errors, [])
