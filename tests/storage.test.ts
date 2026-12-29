@@ -52,3 +52,19 @@ it('不载入损坏或版本未知的模型', () => {
   expect(valid(art)).toBe(false)
   expect(valid({...finished(),version:0 as 1})).toBe(false)
 })
+
+it('忽略破损的内腔、釉层和非字符串名称，正常作品仍可打开', async () => {
+  const intact = finished()
+  const wrongWall = finished()
+  wrongWall.piece.clay.wall[45] = 100
+  const wrongColor = finished()
+  wrongColor.piece.layer[837] = 255
+  expect(valid(wrongWall)).toBe(false)
+  expect(valid(wrongColor)).toBe(false)
+  expect(valid({ ...intact, name: null as unknown as string })).toBe(false)
+  const db = await Vault.open('partial-recovery')
+  for (const art of [wrongWall, intact, wrongColor]) await db.save(art, false)
+  const state = await db.load()
+  expect(state.gallery).toEqual([intact])
+  db.close()
+})
