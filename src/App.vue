@@ -109,7 +109,7 @@ const { decorated, canDecorate, toggleDecoration, touching, caption, message, he
           <div class="divider"></div>
           <button :disabled="!past" @click="undo" title="撤销 (Ctrl+Z)"><Undo2/>撤销</button>
           <button :disabled="!future" @click="redo" title="重做 (Ctrl+Shift+Z)"><Redo2/>重做</button>
-          <button v-if="stage === 'throw'" :disabled="!past" @click="reset"><RotateCcw/>重置</button>
+          <button v-if="stage === 'throw'" :disabled="!past && !work.clay.opening" @click="reset"><RotateCcw/>重置</button>
         </div>
         <button v-if="stage === 'throw'" class="primary" :disabled="work.clay.opening < 1" @click="enter('trim')">修坯 <ArrowRight/></button>
         <button v-if="stage === 'trim'" class="primary" @click="enter('bisque')">定型 <ArrowRight/></button>

@@ -146,8 +146,12 @@ export function useWorkshop() {
     else restart(id)
   }
   const dims = shallowRef(dimensions(work.value.clay))
-  const advice = computed(() => order.value && work.value.clay.opening === 1
-    ? compare(work.value.clay, order.value).advice : '')
+  const advice = ref('')
+  function measure(piece: Piece) {
+    dims.value = dimensions(piece.clay)
+    const goal = order.value
+    advice.value = goal && piece.clay.opening === 1 ? compare(piece.clay, goal).advice : ''
+  }
   const result = computed(() => stage.value === 'admire' ? score(work.value) : null)
   let history = new History(work.value)
   let studio: Studio
@@ -235,7 +239,7 @@ export function useWorkshop() {
 
   function show(piece: Piece) {
     work.value = preview = piece
-    dims.value = dimensions(piece.clay)
+    measure(piece)
     studio.display(piece.clay)
     studio.glaze.setLayer(piece.layer)
     fit()
@@ -334,7 +338,7 @@ export function useWorkshop() {
           }
         }
         changed = true
-        dims.value = dimensions(preview.clay)
+        measure(preview)
         studio.display(preview.clay)
       },
       end() {
