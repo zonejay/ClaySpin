@@ -1,3 +1,4 @@
+import { VesselPicker } from './pick'
 import { Display } from './display'
 import { StillLife } from './stillLife'
 import type { OrderId } from '../game/orders'
@@ -43,6 +44,7 @@ export class Studio {
   readonly clay = new Mesh(new VesselGeometry(innerWidth < 650 ? 96 : 144), new ClayMaterial(this.grain))
   readonly replica = new Display(this.grain, this.clay.material)
   private ray = new Raycaster()
+  private picker = new VesselPicker()
   private pointer = new Vector2()
   private center = 2.2
   private span = 20.6
@@ -211,7 +213,7 @@ export class Studio {
     this.clay.updateWorldMatrix(true, false)
     this.pointer.set((2 * p.x) / this.width - 1, 1 - (2 * p.y) / this.height)
     this.ray.setFromCamera(this.pointer, this.camera)
-    return this.ray.intersectObject(this.clay, false)[0]
+    return this.picker.first(this.clay, this.ray)
   }
 
   private visibility = () => {

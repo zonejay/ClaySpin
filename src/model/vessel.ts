@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Sphere, type Ray } from 'three'
 import { boreAt, bottom, inner, mix, N, sample, type Clay } from './clay'
 
 const BEVEL = 6
@@ -33,7 +33,10 @@ export class VesselGeometry extends BufferGeometry {
       ['uv', 2],
       ['surface', 3],
     ] as const) {
-      this.setAttribute(name, new BufferAttribute(new Float32Array(capacity * size), size))
+      this.setAttribute(
+        name,
+        new BufferAttribute(new Float32Array(capacity * size), size).setUsage(DynamicDrawUsage),
+      )
     }
     const idx = new Uint32Array(MAX_RINGS * segments * 6)
     let k = 0
@@ -116,12 +119,55 @@ export class VesselGeometry extends BufferGeometry {
     }
   }
 
+  /** Restrict precise triangle tests to annuli the local ray can cross.
+   * The fan caps and horizontal parts of the lip need testing too. */
+  rayBands(ray: Ray, visit: (start: number, length: number) => void) {
+    const { origin: o, direction: d } = ray
+    if (Math.abs(d.y) < 1e-6) {
+      visit(0, this.index!.count)
+      return
+    }
+    const radialSpeed = d.x * d.x + d.z * d.z
+    const closest = radialSpeed ? -(o.x * d.x + o.z * d.z) / radialSpeed : 0
+    const distance2 = (t: number) => (o.x + d.x * t) ** 2 + (o.z + d.z * t) ** 2
+    const minRadius2 = distance2(closest)
+    // Edges chord across each circle. Its inscribed polygon, not its vertex
+    // radius, bounds the empty space inside a strip of triangles.
+    const inset = Math.cos(Math.PI / this.segments)
+    let start = -1,
+      offset = 0
+    let t = -o.y / d.y,
+      r = 0,
+      at = distance2(t)
+    for (let i = 0; i <= this.count; i++) {
+      const cap = i === 0 || i === this.count
+      const nextR = i === this.count ? 0 : this.radii[i]
+      const nextT = i === this.count ? t : (Math.fround(this.heights[i]) - o.y) / d.y
+      const nextAt = distance2(nextT)
+      const nearest = (t - closest) * (nextT - closest) <= 0 ? minRadius2 : Math.min(at, nextAt)
+      const inner = Math.max(0, Math.min(r, nextR) * inset - 1e-5)
+      const outer = Math.max(r, nextR) + 1e-5
+      if (nearest <= outer * outer && Math.max(at, nextAt) >= inner * inner) {
+        if (start < 0) start = offset
+      } else if (start >= 0) {
+        visit(start, offset - start)
+        start = -1
+      }
+      offset += this.segments * (cap ? 3 : 6)
+      t = nextT
+      r = nextR
+      at = nextAt
+    }
+    if (start >= 0) visit(start, offset - start)
+  }
+
   update(c: Clay) {
     this.profile(c)
     const { position, normal, uv, surface } = this.attributes
     const { segments: n, stride } = this
     const end = 1 + this.count * stride
     const floor = bottom(c)
+    let extent = 0
     position.setXYZ(0, 0, 0, 0)
     normal.setXYZ(0, 0, -1, 0)
     position.setXYZ(end, 0, floor, 0)
@@ -131,6 +177,7 @@ export class VesselGeometry extends BufferGeometry {
     for (let j = 0; j < this.count; j++) {
       const r = this.radii[j],
         y = this.heights[j]
+      extent = Math.max(extent, r)
       const prev = Math.max(j - 1, 0),
         next = Math.min(this.count - 1, j + 1)
       const dr = this.radii[next] - this.radii[prev]
@@ -149,10 +196,21 @@ export class VesselGeometry extends BufferGeometry {
       }
     }
     this.setIndex(c.opening ? this.hollow : this.solid)
-    // Unused hollow vertices must not affect a smaller solid's bounds.
-    if (!c.opening) position.array.fill(0, (end + 1) * 3)
-    for (const a of [position, normal, uv, surface]) a.needsUpdate = true
-    this.computeBoundingBox()
-    this.computeBoundingSphere()
+    for (const a of [position, normal, uv, surface]) {
+      if (!(a instanceof BufferAttribute)) continue
+      a.clearUpdateRanges()
+      a.addUpdateRange(0, (end + 1) * a.itemSize)
+      a.needsUpdate = true
+    }
+    // The extrema are known from the profile. Avoid three full vertex scans
+    // on each movement and ignore unused storage when reverting to a lump.
+    const radius = Math.fround(extent)
+    const h = Math.fround(c.height)
+    this.boundingBox ??= new Box3()
+    this.boundingBox.min.set(-radius, 0, -radius)
+    this.boundingBox.max.set(radius, h, radius)
+    this.boundingSphere ??= new Sphere()
+    this.boundingSphere.center.set(0, h / 2, 0)
+    this.boundingSphere.radius = Math.hypot(radius, h / 2) + 1e-5
   }
 }
