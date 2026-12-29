@@ -5,8 +5,11 @@ import { Studio, type Point, type Projection, type View } from '../studio/studio
 import { History } from './history'
 import { nextStage, progress, temperature } from './firing'
 
+import { useCollection } from './collection'
+import { downloadPortrait, portrait } from '../studio/portrait'
+import type { Artwork, Draft } from './storage'
 import { compare, score } from './scoring'
-import { findOrder, type OrderId } from './orders'
+import { orders, findOrder, type OrderId } from './orders'
 import { usePainter } from './painter'
 import { carve, sponge } from '../model/trim'
 import { newPiece, type Piece, type Stage, type TrimTool } from './piece'
@@ -24,6 +27,76 @@ export function useWorkshop() {
   const past = ref(false), future = ref(false)
   const work = shallowRef(newPiece())
   const order = computed(() => findOrder(work.value.orderId))
+  const collection = useCollection()
+  const name = ref('')
+  const shelf = ref(false)
+  const visiting = ref(false)
+  const ready = ref(false)
+  const saved = computed(() => collection.gallery.value.find(a => a.piece.id === work.value.id))
+  const title = computed(() => name.value.trim() || order.value?.title || '无题')
+  let previous: {draft: Draft; history: History<Piece>} | undefined
+
+  function snapshot(): Draft {
+    return {version: 1, piece: work.value, name: name.value, stage: stage.value}
+  }
+
+  watch([work,stage,name], () => {
+    if (ready.value && !visiting.value) collection.persist(snapshot())
+  })
+
+  function restore(draft: Draft, timeline?: History<Piece>) {
+    controls.clear()
+    history = timeline ?? new History(draft.piece)
+    name.value = draft.name
+    painter.color.value = findOrder(draft.piece.orderId)?.pigment ?? 1
+    show(history.current)
+    view('home')
+    enter(draft.stage)
+    if (timeline) {
+      history = timeline
+      past.value = history.canUndo
+      future.value = history.canRedo
+    }
+  }
+
+  function openArt(art: Artwork) {
+    if (!visiting.value) previous = { draft: snapshot(), history }
+    visiting.value = true
+    shelf.value = false
+    restore(art)
+  }
+
+  function leaveArt() {
+    if (!previous) return
+    restore(previous.draft, previous.history)
+    previous = undefined
+    visiting.value = false
+  }
+
+  function duplicate() {
+    const piece = work.value
+    previous = undefined
+    visiting.value = false
+    restart('free')
+    history = new History({ ...history.current, clay: piece.clay, layer: piece.layer.slice() })
+    show(history.current)
+    collection.toast('已复制为自由新作，可以继续拉坯。')
+  }
+
+  function collect(deliver: boolean) {
+    if (stage.value !== 'admire' || visiting.value || collection.busy.value || saved.value?.delivered) return
+    const thumbnail = portrait(studio,work.value.clay,320).toDataURL('image/webp',0.9)
+    return collection.save({ ...snapshot(), stage: 'admire', thumbnail, name: title.value,
+      savedAt: Date.now(), delivered: false }, deliver)
+  }
+
+  function download() { downloadPortrait(studio, work.value.clay, title.value) }
+
+  function nextOrder() {
+    const i = orders.findIndex(o => o.id === work.value.orderId)
+    restart(i < 0 ? 'free' : orders[(i+1) % orders.length].id)
+  }
+
   const outline = ref(false)
   const projection = shallowRef<Projection>({x:0, y:0, scale:1, pitch:0})
   const painter = usePainter(work)
@@ -82,6 +155,7 @@ export function useWorkshop() {
 
   function restart(id: OrderId = work.value.orderId) {
     controls.clear()
+    name.value = ''
     pending.value = undefined
     outline.value = false
     painter.color.value = findOrder(id)?.pigment ?? 1
@@ -254,16 +328,24 @@ export function useWorkshop() {
     window.addEventListener('keydown', keys)
   }
 
-  onMounted(() => {
-    try { init() }
+  onMounted(async () => {
+    try {
+      init()
+      const draft = await collection.load()
+      if (!canvas.value) { collection.close(); return }
+      if (draft) restore(draft)
+      ready.value = true
+    }
     catch (error) { console.error(error); failed.value = true }
   })
   onUnmounted(() => {
     window.removeEventListener('keydown', keys)
     controls?.dispose()
     studio?.dispose()
+    collection.close()
   })
 
-  return { advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+  return { ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
+    download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

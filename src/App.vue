@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import Shelf from './components/Shelf.vue'
+import Finish from './components/Finish.vue'
 import Silhouette from './components/Silhouette.vue'
 import Modal from './components/Modal.vue'
 import Orders from './components/Orders.vue'
@@ -9,7 +11,8 @@ import { glazes } from './model/glaze'
 import { useWorkshop } from './game/workshop'
 import './style.css'
 
-const { advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+const { profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
+  leaveArt, duplicate, collect, download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
 
@@ -21,7 +24,14 @@ const { advice, result, order, choosing, pending, choose, outline, showOutline, 
     <canvas ref="canvas" aria-label="陶轮与陶泥"></canvas>
     <div class="shade"></div>
     <div v-if="failed" class="paper failure">无法启动 WebGL 2，请开启浏览器硬件加速后刷新，或换用支持 WebGL 2 的浏览器。</div>
-    <template v-else>
+    <template v-else-if="ready">
+      <nav v-if="!['bisque','kiln','reveal'].includes(stage)">
+        <span class="coins paper"><Coins :size="19"/>{{profile.coins}}</span>
+        <button class="paper shelf" aria-label="作品架" @click="shelf = true"><LibraryBig :size="20"/><span>作品架</span></button>
+      </nav>
+      <Shelf v-if="shelf" :gallery="gallery" @close="shelf=false" @open="openArt"/>
+      <span v-if="temporary" class="temporary">仅本页保存</span>
+      <div v-if="notice" class="toast" role="status">{{notice}}</div>
       <Outline v-if="showOutline && order" :projection="projection" :order="order"/>
       <header><img src="/seal.svg" alt="">泥间</header>
       <aside v-if="!['kiln','reveal','bisque','admire'].includes(stage)" class="ticket paper">
@@ -56,7 +66,7 @@ const { advice, result, order, choosing, pending, choose, outline, showOutline, 
           <path :d="'M0 1 a' + liquid.width/2 + ' ' + liquid.depth + ' 0 0 0 ' + liquid.width + ' 0'" />
         </svg>
         <div class="palette paper">
-          <button v-for="g in glazes.slice(0,3)" :key="g.id" :aria-pressed="g.id === color" @click="color = g.id">
+          <button v-for="g in glazes.filter(g => profile.owned.includes(g.id))" :key="g.id" :aria-pressed="g.id === color" @click="color = g.id">
             <i :style="{backgroundColor:g.color}"></i>{{ g.name }}
           </button>
         </div>
@@ -104,14 +114,9 @@ const { advice, result, order, choosing, pending, choose, outline, showOutline, 
         <button @click="skip">跳过</button>
       </div>
       <div v-if="stage === 'reveal'" class="dock"><button class="primary" @click="enter('admire')">开窑 <ArrowRight/></button></div>
-      <aside v-if="stage === 'admire' && result" class="ticket result paper">
-        <h2>{{ order?.title }} · {{ result.total }} 分</h2>
-        <div><small v-for="(value,key) in result.parts" :key="key">{{key}} {{value}}</small></div>
-        <p>{{ result.feedback }}</p>
-      </aside>
-      <div v-if="stage === 'admire'" class="dock">
-        <button class="primary" @click="restart()">再做一次 <ArrowRight/></button>
-      </div>
+      <Finish v-if="stage === 'admire'" v-model="name" :saved="saved" :result="result" :placeholder="order?.title ?? '无题'"
+        :visiting="visiting" :busy="busy" @collect="collect" @next="nextOrder" @restart="restart()" @leave="leaveArt"
+        @duplicate="duplicate" @download="download" />
       <output v-if="measures && work.clay.opening > 0 && ['throw','trim'].includes(stage)" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm<small v-if="advice">{{ advice }}</small></output>
     </template>
   </main>

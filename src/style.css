@@ -120,3 +120,21 @@ h2 { margin: 0; font: bold 24px/1.5 var(--serif); letter-spacing: .08em; }
 .result h2 { font-size: 20px; }
 .result div { display: flex; justify-content: space-between; margin: 12px 0; color: #387767; }
 .result p { display: block; }
+nav { position: absolute; top: 24px; right: var(--edge); display: flex; gap: 10px; align-items: center; }
+nav .paper { border-radius: 24px; padding: 0 15px; height: 46px; font-size: 14px; }
+.coins { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.coins svg, .reward { color: #ac6b1b; }
+button.paper:hover { background-color: #fffdf8; color: var(--rust); }
+.gallery { margin-top: 14px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.gallery button { padding: 8px; flex-direction: column; }
+.gallery img { width: 100%; border-radius: 12px; aspect-ratio: 1; }
+.gallery b { font: bold 17px var(--serif); overflow-wrap: anywhere; }
+.gallery small { color: #7c5c42; }
+.empty { text-align: center; margin: 48px 0; line-height: 1.9; color: #806450; }
+.result input { width: 100%; padding: 6px 2px; background: transparent; border: 0; border-bottom: 1px dashed #ad917c; border-radius: 0; font: bold 18px var(--serif); user-select: text; }
+.result h2 { overflow-wrap: anywhere; }
+.result strong { display: block; font: bold 34px var(--serif); color: var(--rust); margin-top: 9px; }
+.result strong small { font-size: 14px; }
+.result .parts { margin-top: 5px; }
+.temporary { position: absolute; left: var(--edge); top: 74px; color: #8b331f; font-size: 12px; }
+.toast { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); border-radius: 20px; background: #294d42f5; color: #fff7e5; padding: 11px 20px; z-index: 4; font-size: 14px; text-align: center; width: max-content; max-width: 92vw; pointer-events: none; }
