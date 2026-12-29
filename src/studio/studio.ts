@@ -1,3 +1,4 @@
+import { Backdrop } from './backdrop'
 import { VesselPicker } from './pick'
 import { Display } from './display'
 import { StillLife } from './stillLife'
@@ -43,6 +44,8 @@ export class Studio {
   readonly bench = makeBench(this.scene, this.grain)
   readonly clay = new Mesh(new VesselGeometry(innerWidth < 650 ? 96 : 144), new ClayMaterial(this.grain))
   readonly replica = new Display(this.grain, this.clay.material)
+  private backdrop: Backdrop
+  private oakVersion = -1
   private ray = new Raycaster()
   private picker = new VesselPicker()
   private pointer = new Vector2()
@@ -85,12 +88,15 @@ export class Studio {
     this.scene.add(new HemisphereLight(0xfff6e9, 0xbb8263, 1.38), key, bounce)
     this.bench.wheel.add(this.clay, this.decoration)
     this.bench.props.add(this.replica)
+    const { fixed, board, fascia, props, plinth } = this.bench
+    this.backdrop = new Backdrop(this.scene, [fixed, board, fascia, props, plinth])
     this.clay.material.uniforms.glaze.value = this.glaze
     this.display(initial)
     this.fitClay(initial, true)
     this.resize = new ResizeObserver(() => this.layout())
     this.resize.observe(canvas)
     this.layout()
+    canvas.addEventListener('webglcontextrestored', this.invalidateBackdrop)
     document.addEventListener('visibilitychange', this.visibility)
     this.visibility()
   }
@@ -116,6 +122,7 @@ export class Studio {
   }
 
   present(c: Clay, mode: 'kiln' | 'admire' | 'wheel', orderId: OrderId) {
+    this.backdrop.invalidate()
     const { metal, fixed, plinth, board, stand } = this.bench
     const kiln = mode === 'kiln',
       finished = mode === 'admire'
@@ -183,6 +190,7 @@ export class Studio {
   }
 
   private updateCamera() {
+    this.backdrop.invalidate()
     const halfH = this.height / this.scale / 2
     const halfW = this.width / this.scale / 2
     const eye = this.clay.material.uniforms.eye.value as Vector3
@@ -206,8 +214,12 @@ export class Studio {
 
   orbit(dx: number, dy: number, factor = 1) {
     this.bench.wheel.rotation.y += dx * 0.009
-    this.pitch = clamp(this.pitch + dy * 0.006, 0.012, 1.54)
-    this.zoom = clamp(this.zoom * factor, 0.63, 2.65)
+    const pitch = clamp(this.pitch + dy * 0.006, 0.012, 1.54)
+    const zoom = clamp(this.zoom * factor, 0.63, 2.65)
+    // Horizontal rotation moves the wheel alone, even with the motor off.
+    if (pitch === this.pitch && zoom === this.zoom) return this.invalidate()
+    this.pitch = pitch
+    this.zoom = zoom
     this.updateCamera()
   }
 
@@ -260,14 +272,23 @@ export class Studio {
     }
     this.onFrame?.(time, dt)
     if (this.effects.update(dt)) this.dirty = true
-    if (this.dirty) this.render()
+    if (this.dirty || this.oakVersion !== this.bench.oak.version) this.render()
     this.frame = requestAnimationFrame(this.tick)
   }
 
   render() {
     if (this.pendingClay) this.display(this.pendingClay)
-    this.renderer.render(this.scene, this.camera)
+    if (this.oakVersion !== this.bench.oak.version) {
+      this.oakVersion = this.bench.oak.version
+      this.backdrop.invalidate()
+    }
+    this.backdrop.render(this.renderer, this.camera, this.speed > 0)
     this.dirty = false
+  }
+
+  invalidateBackdrop = () => {
+    this.backdrop.invalidate()
+    this.dirty = true
   }
 
   invalidate() {
@@ -277,6 +298,7 @@ export class Studio {
   dispose() {
     this.resize.disconnect()
     cancelAnimationFrame(this.frame)
+    this.canvas.removeEventListener('webglcontextrestored', this.invalidateBackdrop)
     document.removeEventListener('visibilitychange', this.visibility)
     this.scene.traverse((obj) => {
       if (obj instanceof Mesh) {
@@ -288,6 +310,7 @@ export class Studio {
     this.grain.dispose()
     this.glaze.dispose()
     this.replica.dispose()
+    this.backdrop.dispose()
     this.bench.oak.dispose()
     this.renderer.dispose()
   }

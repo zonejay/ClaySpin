@@ -82,7 +82,7 @@ export function useWorkshop() {
   }
   watch([pinned, collection.gallery], () => {
     studio.replica.place(collection.gallery.value.find((a) => a.piece.id === pinned.value)?.piece)
-    studio.invalidate()
+    studio.invalidateBackdrop()
   })
   const visiting = ref(false)
   const ready = ref(false)
