@@ -3,6 +3,7 @@ import { lump, press, shape, type Clay } from '../src/model/clay'
 import { carve } from '../src/model/trim'
 import { VesselGeometry } from '../src/model/vessel'
 import { Lathe } from '../src/studio/lathe'
+import { lights, striations } from '../src/studio/mudLight'
 
 const lathe = new Lathe()
 function render(clay: Clay, pitch: number, angle = 0, body = 0, width = 233) {
@@ -118,4 +119,27 @@ it('俯视时杯底的同半径泥纹随转盘一起旋转', () => {
     differences.push(Math.abs(south - east))
   }
   expect(Math.max(...differences)).toBeLessThanOrEqual(1)
+})
+
+it('直壁圆筒正面两侧均按最近的光照方位取色，奇偶宽度的泥纹落在对应像素', () => {
+  const clay = lump(8, 4)
+  clay.radius.fill(4)
+  const lut = lights(0, 0)
+  const field = striations()
+  // The centre scanline crosses the straight wall at exactly 4 cm.
+  const line = (Math.floor(((4 + 4 * 0.55) * 256) / Math.PI) & 511) << 10
+  for (const width of [232, 233]) {
+    const { pixels, scale, x } = render(clay, 0, 0, 0, width)
+    const expected = new Uint8ClampedArray(width * 4)
+    for (let col = 0; col < width; col++) {
+      const offset = (col + 0.5 - x) / (4 * scale)
+      if (Math.abs(offset) > 1) continue
+      const u = (Math.asin(offset) * 512) / Math.PI
+      const i = ((128 << 9) | (Math.round(u / 2) & 511)) * 4
+      const grain = field[line | ((4096 + u) & 1023)] * (lut[i + 3] / 128)
+      for (let c = 0; c < 3; c++) expected[col * 4 + c] = lut[i + c] + grain
+      expected[col * 4 + 3] = 255
+    }
+    expect(pixels.slice(127 * width * 4, 128 * width * 4)).toEqual(expected)
+  }
 })

@@ -2,6 +2,13 @@ import { smooth, clamp, type Clay } from '../model/clay'
 import { SOLID_RINGS, VesselProfile } from '../model/profile'
 import { lights, striations, angleIndex } from './mudLight'
 
+// The 512-entry light table wraps with & 511. Add half a bin for nearest
+// sampling and a full turn for outward normals (half a turn inside). This
+// keeps both mirrored indices non-negative for u in [0, 512], so truncation
+// during the mask also rounds to the nearest bin on the left-hand side.
+const OUTWARD = 512.5
+const INWARD = 256.5
+
 interface Ring {
   r: number
   h: number
@@ -13,7 +20,7 @@ interface Ring {
   v: number
 }
 function ring(): Ring {
-  return { r: 0, h: 0, lat: 128, shift: 0, shade: 1, mark: 1, groove: 0, v: 0 }
+  return { r: 0, h: 0, lat: 128, shift: OUTWARD, shade: 1, mark: 1, groove: 0, v: 0 }
 }
 
 /** Rasterize a surface of revolution, one pair of columns at a time.
@@ -58,7 +65,7 @@ export class Lathe {
       a.r = p.radii[j]
       a.h = p.heights[j]
       a.lat = Math.round((Math.atan2(p.vertical[j], Math.abs(p.radial[j])) / Math.PI + 0.5) * 255) << 9
-      a.shift = p.radial[j] < 0 ? 256 : 0
+      a.shift = p.radial[j] < 0 ? INWARD : OUTWARD
       const inward = j >= SOLID_RINGS ? c.opening : 0
       a.shade = (1 - inward * clamp((c.height - a.h) * 0.5, 0, 0.67)) * (0.68 + 0.32 * smooth(a.h / 0.55))
       a.mark = (1 - 0.88 * p.polish[j]) * (body === 1 ? 0.63 : 1)
@@ -181,14 +188,15 @@ export class Lathe {
       pixels = this.pixels,
       lut = this.light
     const mirror = this.symmetry - x
-    let kL = start * width + mirror
-    let k = start * width + x
+    const stride = width * 4
+    let kL = (start * width + mirror) * 4
+    let k = (start * width + x) * 4
     const step = 1 / (y1 - y0)
     let t = (start + 0.5 - y0) * step
     // Interpolate the attributes of each end, keeping the inner loop
     // allocation-free. The lookup has 512 azimuths and the grain 1024.
-    const i = (a.lat | ((Math.round(0.5 * u0) + a.shift) & 511)) * 4
-    const j = (b.lat | ((Math.round(0.5 * u1) + b.shift) & 511)) * 4
+    const i = (a.lat | ((a.shift + 0.5 * u0) & 511)) * 4
+    const j = (b.lat | ((b.shift + 0.5 * u1) & 511)) * 4
     const red = (lut[i] - a.groove) * a.shade
     const grn = (lut[i + 1] - a.groove) * a.shade
     const blu = (lut[i + 2] - a.groove) * a.shade
@@ -197,8 +205,8 @@ export class Lathe {
     const dg = (lut[j + 1] - b.groove) * b.shade - grn
     const db = (lut[j + 2] - b.groove) * b.shade - blu
     const dm = (lut[j + 3] * b.mark * b.shade) / 128 - mark
-    const iL = (a.lat | ((Math.round(-0.5 * u0) + a.shift) & 511)) * 4
-    const jL = (b.lat | ((Math.round(-0.5 * u1) + b.shift) & 511)) * 4
+    const iL = (a.lat | ((a.shift - 0.5 * u0) & 511)) * 4
+    const jL = (b.lat | ((b.shift - 0.5 * u1) & 511)) * 4
     const redL = (lut[iL] - a.groove) * a.shade
     const grnL = (lut[iL + 1] - a.groove) * a.shade
     const bluL = (lut[iL + 2] - a.groove) * a.shade
@@ -207,26 +215,29 @@ export class Lathe {
     const dgL = (lut[jL + 1] - b.groove) * b.shade - grnL
     const dbL = (lut[jL + 2] - b.groove) * b.shade - bluL
     const dmL = (lut[jL + 3] * b.mark * b.shade) / 128 - markL
-    const du = u1 - u0,
-      dv = b.v - a.v
+    const single = mirror < 0 || mirror === x
+    const v = a.v,
+      dz = z1 - z0,
+      du = u1 - u0,
+      dv = b.v - v
     const base = u0 - this.phase + 4096
     const baseL = 4096 - u0 - this.phase
-    for (let y = start; y < end; y++, k += width, kL += width, t += step) {
-      const z = z0 + t * (z1 - z0)
+    for (let y = start; y < end; y++, k += stride, kL += stride, t += step) {
+      const z = z0 + t * dz
       if (z < depth[y]) continue
       depth[y] = z
-      const line = ((a.v + t * dv) & 511) << 10
+      const line = ((v + t * dv) & 511) << 10
       const m = field[line | ((base + t * du) & 1023)] * (mark + t * dm)
-      pixels[k * 4] = red + dr * t + m
-      pixels[k * 4 + 1] = grn + dg * t + m
-      pixels[k * 4 + 2] = blu + db * t + m
-      pixels[k * 4 + 3] = 255
-      if (mirror < 0 || mirror === x) continue
+      pixels[k] = red + dr * t + m
+      pixels[k + 1] = grn + dg * t + m
+      pixels[k + 2] = blu + db * t + m
+      pixels[k + 3] = 255
+      if (single) continue
       const mL = field[line | ((baseL - t * du) & 1023)] * (markL + t * dmL)
-      pixels[kL * 4] = redL + drL * t + mL
-      pixels[kL * 4 + 1] = grnL + dgL * t + mL
-      pixels[kL * 4 + 2] = bluL + dbL * t + mL
-      pixels[kL * 4 + 3] = 255
+      pixels[kL] = redL + drL * t + mL
+      pixels[kL + 1] = grnL + dgL * t + mL
+      pixels[kL + 2] = bluL + dbL * t + mL
+      pixels[kL + 3] = 255
     }
   }
 }
