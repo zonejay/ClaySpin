@@ -7,6 +7,7 @@ import type { Piece, Stage } from './piece'
 
 export interface Draft {
   version: 1
+  editedAt?: number
   piece: Piece
   stage: Stage
   name: string
@@ -37,6 +38,7 @@ export function valid(d: Draft) {
   const piece = d?.piece
   const c = piece?.clay
   if (d?.version !== 1 || typeof d.name !== 'string' || !piece || !c) return false
+  if (d.editedAt !== undefined && (!Number.isSafeInteger(d.editedAt) || d.editedAt < 0)) return false
   if (!piece.id || typeof piece.id !== 'string' || !['cup', 'vase', 'bowl', 'free'].includes(piece.orderId))
     return false
   if (!['throw', 'trim', 'bisque', 'glaze', 'kiln', 'reveal', 'admire'].includes(d.stage)) return false

@@ -51,6 +51,7 @@ test('手机触屏自由创作，草稿恢复、双指操作、保存与下一�
   expect(parseFloat(size.split(' ')[1])).toBeGreaterThan(8)
   await tap('选择泥料')
   await page.getByText('白瓷土', { exact: true }).tap()
+  await expect(button('选择泥料')).toContainText('白瓷土')
   await expect(page.locator('output')).toHaveText(size)
   await page.reload()
   await expect(button('选择泥料')).toContainText('白瓷土')
@@ -123,4 +124,45 @@ test('手机触屏自由创作，草稿恢复、双指操作、保存与下一�
   await tap('作品架')
   await expect(page.getByText('青池', { exact: true })).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('数据库写入排队时立即刷新，恢复最后一次触屏操作并补写草稿', async ({ page, context }) => {
+  const blocker = await context.newPage()
+  await blocker.route('**/locker.html', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Other tab</title>' }),
+  )
+  await blocker.goto('/locker.html')
+  await page.bringToFront()
+  await page.goto('/')
+  const material = page.getByRole('button', { name: '选择泥料', exact: true })
+  await material.tap()
+  // A second tab holds a real write transaction until navigation commits.
+  await blocker.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('clayspin')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const tx = request.result.transaction('session', 'readwrite')
+          const store = tx.objectStore('session')
+          const until = performance.now() + 8000
+          const hold = () => {
+            store.get('unused').onsuccess = () => {
+              if (performance.now() < until) hold()
+              resolve()
+            }
+          }
+          hold()
+        }
+      }),
+  )
+  await page.getByText('白瓷土', { exact: true }).tap()
+  await expect(material).toContainText('白瓷土')
+  await page.reload({ waitUntil: 'commit' })
+  await blocker.close()
+  await expect(material).toContainText('白瓷土')
+  // A fresh tab does not share this page's sessionStorage.
+  const fresh = await context.newPage()
+  await fresh.goto('/')
+  await expect(fresh.getByRole('button', { name: '选择泥料', exact: true })).toContainText('白瓷土')
 })

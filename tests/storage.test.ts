@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
-import { it, expect } from 'vitest'
+import { it, expect, vi, afterEach, describe } from 'vitest'
 import { newPiece } from '../src/game/piece'
 import { press } from '../src/model/clay'
 import { dip } from '../src/model/glaze'
 import { Vault, valid, type Artwork } from '../src/game/storage'
+import { backUpDraft, takeNewerDraft } from '../src/game/pendingDraft'
 
 function finished(): Artwork {
   const piece = newPiece()
@@ -75,4 +76,51 @@ it('忽略破损的内腔、釉层和非字符串名称，正常作品仍可打�
   const state = await db.load()
   expect(state.gallery).toEqual([intact])
   db.close()
+})
+
+describe('离开页面时的临时草稿', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function mockStorage() {
+    let raw: string | null = null
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => raw,
+      setItem: (_key: string, data: string) => {
+        raw = data
+      },
+      removeItem: () => {
+        raw = null
+      },
+    })
+  }
+
+  it('无损还原湿坯、釉色与名称，仅读取一次，且不覆盖其他标签页的新版本', () => {
+    mockStorage()
+    const wet = { ...finished(), stage: 'throw' as const, piece: newPiece(), editedAt: 42 }
+    const fired = { ...finished(), editedAt: 43 }
+    for (const draft of [wet, fired]) {
+      backUpDraft(draft)
+      expect(takeNewerDraft(0)).toEqual(draft)
+      expect(takeNewerDraft(0)).toBeUndefined()
+      backUpDraft(draft)
+      expect(takeNewerDraft(draft.editedAt)).toBeUndefined()
+      backUpDraft(draft)
+      expect(takeNewerDraft(draft.editedAt + 1)).toBeUndefined()
+    }
+  })
+
+  it('忽略坏数据和不可用的临时存储', () => {
+    mockStorage()
+    const bad = { ...finished(), editedAt: 3 }
+    bad.piece.clay.radius[10] = NaN
+    backUpDraft(bad)
+    expect(takeNewerDraft(0)).toBeUndefined()
+    sessionStorage.setItem('clayspin:pending', '{')
+    expect(takeNewerDraft(0)).toBeUndefined()
+    vi.stubGlobal('sessionStorage', undefined)
+    expect(() => backUpDraft(bad)).not.toThrow()
+    expect(takeNewerDraft(0)).toBeUndefined()
+  })
 })
