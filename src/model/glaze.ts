@@ -61,3 +61,23 @@ export function coverage(layer: Uint8Array, c: Clay, color: Pigment) {
   }
   return clamp(covered / area)
 }
+
+// Pull a few beads of each glaze down over the layer beneath it. Work from
+// the original chart, so a long stroke cannot feed back into itself.
+export function flow(layer: Uint8Array, c: Clay) {
+  const next = layer.slice()
+  const first = row(foot(c.height),false)
+  const rowsPerCm = ROWS / c.height
+  for (let y=first+1;y<ROWS;y++) {
+    for (let x=0;x<WIDTH;x++) {
+      const pigment = layer[y*WIDTH+x]
+      if (!pigment || pigment===layer[(y-1)*WIDTH+x]) continue
+      const a = (x+0.5) / WIDTH * Math.PI * 2
+      const wave = 0.5 + 0.5 * Math.sin(11*a + 1.5*Math.sin(4*a) + 0.4*Math.sin(15*a) + pigment)
+      const bead = wave**5 * (0.7 + 0.27*Math.cos(3*a - pigment))
+      const travel = Math.round(rowsPerCm * (0.052 + 0.078*wave + 1.21*bead))
+      for (let k=y-1;k>=Math.max(first,y-travel);k--) next[k*WIDTH+x] = pigment
+    }
+  }
+  return next
+}

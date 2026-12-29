@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Flower2, CircleHelp, SquareDashedBottom, Volume2, VolumeX, LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { Droplets, Flower2, CircleHelp, SquareDashedBottom, Volume2, VolumeX, LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
 import { ref } from 'vue'
 import GlazeCabinet from './components/GlazeCabinet.vue'
 import Steps from './components/Steps.vue'
@@ -16,7 +16,7 @@ import { useWorkshop } from './game/workshop'
 import './style.css'
 
 const cabinet = ref(false)
-const { decorated, canDecorate, toggleDecoration, touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
+const { runGlaze, decorated, canDecorate, toggleDecoration, touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
   leaveArt, duplicate, collect, download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
@@ -82,6 +82,7 @@ const { decorated, canDecorate, toggleDecoration, touching, caption, message, he
           <button v-for="g in glazes.filter(g => profile.owned.includes(g.id))" :key="g.id" :aria-pressed="g.id === color" @click="color = g.id">
             <i class="chip" :style="{backgroundColor:g.color}"></i>{{ g.name }}
           </button>
+          <button :disabled="!work.layer.some(Boolean)" title="让色带向下流淌" @click="runGlaze"><Droplets/>流釉</button>
         </div>
       </template>
       <div v-if="stage !== 'kiln' && stage !== 'reveal'" class="views paper">

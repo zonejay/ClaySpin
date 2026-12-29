@@ -8,6 +8,7 @@ import { nextStage, progress, temperature } from './firing'
 import { guidance } from './guidance'
 import { WorkshopSound, preference, remember } from '../studio/sound'
 import { useCollection } from './collection'
+import { flow } from '../model/glaze'
 import { downloadStl } from '../model/stl'
 import { downloadPortrait, portrait } from '../studio/portrait'
 import type { Artwork, Draft } from './storage'
@@ -235,6 +236,19 @@ export function useWorkshop() {
     studio.display(preview.clay)
   }
 
+  function runGlaze() {
+    controls.clear()
+    const piece = work.value
+    const layer = flow(piece.layer, piece.clay)
+    if (piece.layer.every((v,i) => v===layer[i])) {
+      collection.toast('釉色已到底足，试试先画一条不同色的色带。')
+      return
+    }
+    sound.effect('water')
+    history.commit({ ...piece, layer })
+    show(history.current)
+  }
+
   function draw(layer?: Uint8Array) {
     if (!layer) return
     preview = { ...work.value, layer }
@@ -410,6 +424,6 @@ export function useWorkshop() {
   })
 
   return { decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
-    download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+    runGlaze, download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }
