@@ -5,7 +5,8 @@ import { Studio, type Point, type Projection, type View } from '../studio/studio
 import { History } from './history'
 import { nextStage, progress, temperature } from './firing'
 
-import { WorkshopSound } from '../studio/sound'
+import { guidance } from './guidance'
+import { WorkshopSound, preference, remember } from '../studio/sound'
 import { useCollection } from './collection'
 import { downloadPortrait, portrait } from '../studio/portrait'
 import type { Artwork, Draft } from './storage'
@@ -23,7 +24,15 @@ export function useWorkshop() {
   const spinning = ref(true)
   const contact = shallowRef<Point>()
   const limited = ref(false)
-  const hint = ref(true)
+  const hint = ref(preference('guide',true))
+  const helping = ref(false)
+  const caption = ref(200)
+  const touching = ref(false)
+  function guide(on: boolean) {
+    hint.value = on
+    remember('guide',on)
+    helping.value = false
+  }
   const anchor = ref(340)
   const past = ref(false), future = ref(false)
   const work = shallowRef(newPiece())
@@ -112,6 +121,7 @@ export function useWorkshop() {
   const outline = ref(false)
   const projection = shallowRef<Projection>({x:0, y:0, scale:1, pitch:0})
   const painter = usePainter(work)
+  const message = computed(() => guidance(work.value,stage.value,trimTool.value,painter.paintTool.value))
   const choosing = ref(false)
   const pending = ref<OrderId>()
   const measures = ref(true)
@@ -150,7 +160,10 @@ export function useWorkshop() {
   function enter(next: Stage) {
     controls.clear()
     studio.effects.clear()
-    if (next === 'admire' && stage.value === 'reveal') sound.effect('open')
+    if (next === 'admire' && stage.value === 'reveal') {
+      sound.effect('open')
+      guide(false)
+    }
     stage.value = next
     const mode = next === 'admire' ? 'admire' : (next === 'kiln' || next === 'reveal') ? 'kiln' : 'wheel'
     studio.present(work.value.clay, mode)
@@ -267,6 +280,7 @@ export function useWorkshop() {
       start(p) {
         if (!['throw','trim','glaze'].includes(stage.value)) return false
         contact.value = p
+        touching.value = p.touch
         changed = limited.value = false
         if (stage.value === 'glaze') {
           sound.effect('water')
@@ -304,9 +318,13 @@ export function useWorkshop() {
           if (depth <= 0 && !changed) return
           preview = { ...work.value, clay: press(c, depth) }
         } else {
-          const result = shape(c, displacement(grip, p))
+          const motion = displacement(grip,p)
+          const result = shape(c, motion)
           limited.value = result.limited
-          preview = { ...work.value, clay: result.clay }
+          preview = { ...work.value, clay: result.clay,
+            pulled: work.value.pulled || result.clay.height > c.height + 0.45,
+            shaped: work.value.shaped || (grip.at > 0.78 && Math.abs(motion.radial) > 0.22),
+          }
         }
         changed = true
         dims.value = dimensions(preview.clay)
@@ -341,7 +359,13 @@ export function useWorkshop() {
       const base = studio.project(0,0)
       if (current.scale !== studio.scale || current.y !== base.y || current.pitch !== studio.pitch || current.x !== base.x)
         projection.value = { ...base, scale: studio.scale, pitch: studio.pitch }
-      anchor.value = Math.round(studio.project(0, preview.clay.height).y)
+      const c = preview.clay
+      anchor.value = Math.round(studio.project(0, c.height).y)
+      const guideHeight = Math.max(c.height, showOutline.value ? order.value?.height ?? 0 : 0)
+      const r = c.opening ? c.radius[c.radius.length-1] : 0
+      const roof = studio.project(0,guideHeight,-r).y
+      caption.value = Math.max(innerWidth < 761 ? 131 : innerWidth < 1111 ? 80 : 88,
+        Math.round(roof - (c.opening ? 76 : 130)))
     }
     window.addEventListener('keydown', keys)
     window.addEventListener('pointerdown',unlock,true)
@@ -368,7 +392,7 @@ export function useWorkshop() {
     collection.close()
   })
 
-  return { audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
+  return { guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
     download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

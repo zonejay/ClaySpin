@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Volume2, VolumeX, LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { CircleHelp, SquareDashedBottom, Volume2, VolumeX, LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
 import { ref } from 'vue'
 import GlazeCabinet from './components/GlazeCabinet.vue'
+import Steps from './components/Steps.vue'
+import Help from './components/Help.vue'
 import Shelf from './components/Shelf.vue'
 import Finish from './components/Finish.vue'
 import Silhouette from './components/Silhouette.vue'
@@ -14,7 +16,7 @@ import { useWorkshop } from './game/workshop'
 import './style.css'
 
 const cabinet = ref(false)
-const { audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
+const { touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
   leaveArt, duplicate, collect, download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
@@ -28,11 +30,14 @@ const { audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, read
     <div class="shade"></div>
     <div v-if="failed" class="paper failure">无法启动 WebGL 2，请开启浏览器硬件加速后刷新，或换用支持 WebGL 2 的浏览器。</div>
     <template v-else-if="ready">
+      <Steps :stage="stage"/>
+      <Help v-if="helping" :hint="hint" @close="helping=false" @guide="guide"/>
       <nav v-if="!['bisque','kiln','reveal'].includes(stage)">
         <button class="coins paper" title="釉色匣 · 兑换釉色" aria-label="釉色匣" @click="cabinet=true"><Coins :size="19"/>{{profile.coins}}</button>
         <button class="paper icon" :aria-label="audible ? '关闭声音' : '开启声音'" :title="audible ? '关闭声音' : '开启声音'" @click="toggleAudio">
           <Volume2 v-if="audible" :size="20"/><VolumeX v-else :size="20"/>
         </button>
+        <button class="paper icon" aria-label="帮助" title="帮助" @click="helping=true"><CircleHelp :size="20"/></button>
         <button class="paper shelf" aria-label="作品架" @click="shelf = true"><LibraryBig :size="20"/><span>作品架</span></button>
       </nav>
       <GlazeCabinet v-if="cabinet" :profile="profile" :busy="busy" @close="cabinet=false" @buy="buy"/>
@@ -60,13 +65,14 @@ const { audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, read
         <p>切换后将放下这件尚未保存的作品，作品架里的收藏会保留。</p>
         <div class="actions"><button @click="pending=undefined">继续制作</button><button class="primary" @click="restart(pending)">开始新作</button></div>
       </Modal>
-      <div v-if="hint && !contact && (stage === 'throw' || stage === 'trim')" class="guide" :style="{ top: Math.max(100, anchor - 130) + 'px' }">
-        <Hand :size="20" />{{ stage === 'trim' ? (trimTool === 'knife' ? '按住泥壁，刻下一圈环纹' : '沿泥壁抹一抹，磨平手印') : work.clay.opening < 1 ? '按住泥团顶部，向下压出一个窝' : '捏住泥壁，慢慢向上提拉' }}
-        <button aria-label="跳过引导" @click="hint = false"><X :size="16"/></button>
+      <div v-if="message && hint && !contact" class="guide" :style="{top:caption+'px'}">
+        <Hand :size="20"/>{{message}}
+        <button aria-label="跳过引导" @click="guide(false)"><X :size="16"/></button>
       </div>
       <div v-if="hint && !contact && work.clay.opening < 1" class="beacon" :style="{ top: anchor+'px' }"><ArrowDown /></div>
       <div v-if="contact" class="contact" :style="{ top: contact.y+'px', left: contact.x+'px' }">
         <span v-if="limited">这里已经很薄了</span>
+        <span v-else-if="touching && hint && message" class="touch-tip" :style="{left:'calc(50% + '+(projection.x-contact.x)+'px)'}">{{message}}</span>
       </div>
       <template v-if="stage === 'glaze'">
         <svg v-if="paintTool === 'dip'" class="liquid" :style="{ top: liquid.top+'px', width: liquid.width+'px', height: liquid.depth + 5 + 'px' }">
@@ -77,14 +83,10 @@ const { audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, read
             <i class="chip" :style="{backgroundColor:g.color}"></i>{{ g.name }}
           </button>
         </div>
-        <div v-if="hint && !contact" class="guide" :style="{ top: Math.max(100, anchor - 150) + 'px' }">
-          <Waves :size="20"/>{{ paintTool === 'dip' ? '按住泥壁，向下拖动浸釉' : '沿器壁涂抹，停转可画细节' }}
-          <button aria-label="跳过引导" @click="hint=false"><X :size="16"/></button>
-        </div>
       </template>
       <div v-if="stage !== 'kiln' && stage !== 'reveal'" class="views paper">
         <button v-if="work.clay.opening && ['throw','trim'].includes(stage)" :aria-pressed="measures" @click="measures=!measures"><Ruler/>尺寸</button>
-        <button @click="view('front')"><MousePointer2/>正视</button>
+        <button @click="view('front')"><SquareDashedBottom/>正视</button>
         <button @click="view('top')"><CircleDot/>俯视</button>
         <button @click="view('home')"><Scan/>回正</button>
       </div>

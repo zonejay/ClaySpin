@@ -211,3 +211,10 @@ nav .icon { width: 46px; padding: 0; }
   .views,.spin { bottom: calc(var(--safe) + 67px); }
   .guide { font-size: 12px; }
 }
+.guide { pointer-events: none; }
+.guide button { pointer-events: auto; }
+.contact .touch-tip { font-size: 12px; }
+.primary:disabled { opacity: .95; }
+@media(max-width: 760px) {
+  .guide { max-width: 96vw; font-size: clamp(12px,3.3vw,14px); }
+}
