@@ -75,7 +75,7 @@ export class Studio {
     const { metal, fixed, plinth, board, stand } = this.bench
     const kiln = mode === 'kiln', finished = mode === 'admire'
     metal.visible = fixed.visible = !kiln && !finished
-    board.visible = this.bench.fascia.visible = !kiln
+    board.visible = this.bench.props.visible = this.bench.fascia.visible = !kiln
     plinth.visible = finished
     plinth.scale.x = plinth.scale.z = Math.max(1, (c.radius[0] + 1.7) / 6.2)
     stand.value = finished ? plinth.scale.x * 6.2 : 8.6

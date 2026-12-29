@@ -1,3 +1,4 @@
+import { makeProps } from './props'
 import {
   Group, LatheGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping,
   ShaderMaterial, TextureLoader, Vector2, type DataTexture, type Scene,
@@ -74,6 +75,7 @@ export function makeBench(scene: Scene, grain: DataTexture) {
   const uniforms = { stand, oak: { value: oak }, grain: { value: grain }, radius }
   const board = new Mesh(new PlaneGeometry(160, 45),
     new ShaderMaterial({ transparent: true, uniforms, vertexShader, fragmentShader: table }))
+  board.renderOrder = -5
   board.rotation.x = -Math.PI / 2
   board.position.set(0, -2.75, 0)
   const fixed = new Group()
@@ -105,6 +107,8 @@ export function makeBench(scene: Scene, grain: DataTexture) {
     new ShaderMaterial({ uniforms, vertexShader, fragmentShader: steel }))
   metal.add(disk)
   scene.add(wheel)
+  const props = makeProps(grain,oak)
+  scene.add(props)
   const plinth = new Group()
   plinth.add(turned([[5.9,-2.74],[6.3,-2.62],[6.34,-2.48],[6.24,-2.28],[6.22,-0.53],
     [6.43,-0.4],[6.45,-0.18],[6.34,-0.04],[6.18,0],[0,0]], '#996743', 0, 0.76))
@@ -123,5 +127,5 @@ export function makeBench(scene: Scene, grain: DataTexture) {
   plinth.add(top)
   scene.add(plinth)
   plinth.visible = false
-  return { wheel, radius, oak, metal, fixed, plinth, board, fascia, stand }
+  return { props, wheel, radius, oak, metal, fixed, plinth, board, fascia, stand }
 }
