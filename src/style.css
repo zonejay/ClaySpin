@@ -25,6 +25,8 @@ main {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* Focusing a control must not scroll the wheel into the backdrop's overhang. */
+  overflow: clip;
 }
 main::before {
   content: '';

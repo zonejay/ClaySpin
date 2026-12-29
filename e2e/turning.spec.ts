@@ -1,4 +1,13 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+async function expectFixedWheel(page: Page) {
+  // Focus navigation can ask the browser to center an edge control.
+  // The decorative background extends beyond the viewport.
+  await page.getByRole('button', { name: '作品架', exact: true }).evaluate((button) => {
+    button.scrollIntoView({ block: 'center', inline: 'center' })
+  })
+  expect(await page.getByLabel('陶轮与陶泥').boundingBox()).toMatchObject({ x: 0, y: 0 })
+}
 
 test('桌面转动与暂停共用同一抓取点，切换镜头和窗口不残留旧坯', async ({ page }, info) => {
   const errors: string[] = []
@@ -18,6 +27,7 @@ test('桌面转动与暂停共用同一抓取点，切换镜头和窗口不残�
   await page.goto('/')
   await page.waitForLoadState('networkidle')
   await click('跳过引导')
+  await expectFixedWheel(page)
   await page.mouse.move(720, 368)
   await page.mouse.down()
   await page.mouse.move(720, 484, { steps: 7 })
@@ -104,6 +114,7 @@ test.describe('高像素密度触屏', () => {
     await page.waitForLoadState('networkidle')
     await tap('跳过引导')
     await preview()
+    await expectFixedWheel(page)
     await expect(canvas).toHaveJSProperty('width', Math.floor(portrait.width * 1.15))
     await touch('touchStart', [195, 369])
     await touch('touchMove', [195, 484])
@@ -139,6 +150,7 @@ test.describe('高像素密度触屏', () => {
     await expect(overlay).toHaveCount(2)
     await page.setViewportSize({ width: 844, height: 390 })
     await preview()
+    await expectFixedWheel(page)
     await expect(canvas).toHaveCSS('width', '844px')
     await expect(canvas).toHaveJSProperty('width', Math.floor(844 * 1.15))
     expect(await read()).toBe(pulled)
