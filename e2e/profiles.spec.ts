@@ -56,7 +56,28 @@ for (const vase of [true,false]) {
     await click('摆件')
     await expect(button('摆件')).toHaveAttribute('aria-pressed','false')
     expect(parseInt((await page.locator('.result strong').innerText()))).toBeGreaterThanOrEqual(85)
+    if (!vase) {
+      // Put away the bowl, start a different draft and deliver from the shelf.
+      await click('收藏')
+      await expect(button('已收藏')).toBeDisabled()
+      await click('重做')
+      await click('切换委托')
+      await page.getByText('清晨茶盏',{exact:true}).click()
+      await page.waitForTimeout(1000)
+      await drag(720,368,0,110)
+      await expect(button('修坯')).toBeEnabled()
+      await click('作品架')
+      await expect(page.locator('.gallery')).toContainText('待交付')
+      await page.locator('.gallery b').click()
+    }
     await click('交付')
+    await expect(page.locator('.reward')).toContainText('已交付')
+    if (!vase) {
+      await click('返回')
+      await page.reload()
+      await expect(button('修坯')).toBeEnabled()
+      await expect(page.getByText('清晨茶盏',{exact:true})).toBeVisible()
+    }
     await click('釉色匣')
     await expect(page.locator('.cabinet > div').filter({hasText:'琥珀'})).toContainText('已拥有')
     await expect(button('兑换乌金')).toBeDisabled()

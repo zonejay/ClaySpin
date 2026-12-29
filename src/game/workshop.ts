@@ -9,7 +9,7 @@ import { nextStage, progress, temperature } from './firing'
 import { guidance } from './guidance'
 import { WorkshopSound, preference, remember } from '../studio/sound'
 import { useCollection } from './collection'
-import { flow } from '../model/glaze'
+import { flow, type Pigment } from '../model/glaze'
 import { downloadStl } from '../model/stl'
 import { downloadPortrait, portrait } from '../studio/portrait'
 import type { Artwork, Draft } from './storage'
@@ -81,7 +81,7 @@ export function useWorkshop() {
   const ready = ref(false)
   const saved = computed(() => collection.gallery.value.find(a => a.piece.id === work.value.id))
   const title = computed(() => name.value.trim() || order.value?.title || '无题')
-  let previous: {draft: Draft; history: History<Piece>} | undefined
+  let previous: {draft: Draft; history: History<Piece>; color: Pigment} | undefined
 
   function snapshot(): Draft {
     return {version: 1, piece: work.value, name: name.value, stage: stage.value}
@@ -107,7 +107,7 @@ export function useWorkshop() {
   }
 
   function openArt(art: Artwork) {
-    if (!visiting.value) previous = { draft: snapshot(), history }
+    if (!visiting.value) previous = { draft: snapshot(), history, color: painter.color.value }
     visiting.value = true
     shelf.value = false
     restore(art)
@@ -116,6 +116,7 @@ export function useWorkshop() {
   function leaveArt() {
     if (!previous) return
     restore(previous.draft, previous.history)
+    painter.color.value = previous.color
     previous = undefined
     visiting.value = false
   }
@@ -131,7 +132,15 @@ export function useWorkshop() {
   }
 
   function collect(deliver: boolean) {
-    if (stage.value !== 'admire' || visiting.value || collection.busy.value || saved.value?.delivered) return
+    if (stage.value !== 'admire' || collection.busy.value || saved.value?.delivered) return
+    if (deliver && !order.value) return
+    if (visiting.value) {
+      // Deliver the immutable original without overwriting the active draft
+      // or replacing the photograph with the current viewing angle.
+      if (!deliver || !saved.value) return
+      sound.effect('collect')
+      return collection.save(saved.value, true)
+    }
     sound.effect('collect')
     const thumbnail = portrait(studio,work.value.clay,320).toDataURL('image/webp',0.9)
     return collection.save({ ...snapshot(), stage: 'admire', thumbnail, name: title.value,
