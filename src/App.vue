@@ -3,7 +3,7 @@ import { ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Ha
 import { useWorkshop } from './game/workshop'
 import './style.css'
 
-const { stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+const { heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
 
@@ -14,7 +14,7 @@ const { stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limi
     <div v-if="failed" class="paper failure">无法启动 WebGL 2，请开启浏览器硬件加速后刷新，或换用支持 WebGL 2 的浏览器。</div>
     <template v-else>
       <header><img src="/seal.svg" alt="">泥间</header>
-      <div v-if="hint && !contact" class="guide" :style="{ top: Math.max(100, anchor - 130) + 'px' }">
+      <div v-if="hint && !contact && (stage === 'throw' || stage === 'trim')" class="guide" :style="{ top: Math.max(100, anchor - 130) + 'px' }">
         <Hand :size="20" />{{ stage === 'trim' ? (trimTool === 'knife' ? '按住泥壁，刻下一圈环纹' : '沿泥壁抹一抹，磨平手印') : work.clay.opening < 1 ? '按住泥团顶部，向下压出一个窝' : '捏住泥壁，慢慢向上提拉' }}
         <button aria-label="跳过引导" @click="hint = false"><X :size="16"/></button>
       </div>
@@ -28,7 +28,7 @@ const { stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limi
         <button @click="view('home')"><Scan/>回正</button>
       </div>
       <button class="spin paper" @click="toggleWheel"><Pause v-if="spinning"/><Play v-else/>{{ spinning ? '暂停转盘' : '启动转盘' }}</button>
-      <div class="dock">
+      <div v-if="stage === 'throw' || stage === 'trim'" class="dock">
         <div class="tools paper">
           <span v-if="stage === 'throw'" class="held"><Hand/>手塑</span>
           <template v-if="stage === 'trim'">
@@ -43,6 +43,11 @@ const { stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limi
           <button v-if="stage === 'throw'" :disabled="!past" @click="reset"><RotateCcw/>重置</button>
         </div>
         <button v-if="stage === 'throw'" class="primary" :disabled="work.clay.opening < 1" @click="enter('trim')">修坯 <ArrowRight/></button>
+        <button v-if="stage === 'trim'" class="primary" @click="enter('bisque')">定型 <ArrowRight/></button>
+      </div>
+      <div v-if="stage === 'bisque'" class="dock paper firing">
+        素烧定型 <progress :value="heat" max="1"></progress>
+        <button @click="skip">跳过</button>
       </div>
       <output v-if="work.clay.opening > 0" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm</output>
     </template>

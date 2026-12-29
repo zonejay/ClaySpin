@@ -39,7 +39,7 @@ void main() {
 
 const clayFragment = /* glsl */`
 uniform sampler2D grain;
-uniform float height;
+uniform float height, dry;
 uniform vec3 eye;
 varying vec3 local, world, n;
 varying vec2 st;
@@ -58,7 +58,7 @@ void main() {
   float grainy = fine.r - 0.5;
   float ridge = bands * 0.051 + stria * 0.024 + (texture2D(grain, vec2(0.2, ring * 0.052)).r - 0.5) * 0.07;
   float marks = 1. - 0.92*info.z;
-  ridge *= marks;
+  ridge *= marks * (1.-0.52*dry);
   vec3 N = normalize(n);
   vec3 radial = vec3(world.x, 0., world.z) / max(r, 0.01);
   vec3 tangent = normalize(vec3(0.,1.,0.) - radial * N.y + 0.001);
@@ -80,13 +80,15 @@ void main() {
   float window = smoothstep(-0.2,0.62,-reflected.x) * smoothstep(-0.35,0.4,reflected.y);
   float rim = max(dot(N,normalize(vec3(0.55,0.37,-0.84))),0.);
   vec3 gloss = vec3(1.,0.92,0.8) * (0.32*wet + 0.11*window + sky*0.048 + 0.29*pow(rim,4.) + fresnel*0.12);
-  gl_FragColor = vec4((tint + gloss) * ao * shade, 1.);
+  vec3 bisque = tint * vec3(0.78,0.85,0.88) + vec3(0.21,0.195,0.164) + 0.045 * grainy;
+  vec3 clay = mix(tint + gloss, bisque + gloss * 0.12, dry);
+  gl_FragColor = vec4(clay * ao * shade, 1.);
 }`
 
 export class ClayMaterial extends ShaderMaterial {
   constructor(grain: DataTexture) {
     super({
-      uniforms: { grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
+      uniforms: { dry: { value: 0 }, grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
       defines: {CLAY: 1}, vertexShader: objectVertex, fragmentShader: clayFragment,
     })
   }

@@ -63,3 +63,5 @@ header img { width: 44px; }
   .dock .primary { padding: 0 11px; min-height: 54px; font-size: 15px; gap: 5px; }
   .primary svg { width: 18px; }
 }
+.firing { padding: 8px 14px 8px 24px; white-space: nowrap; }
+progress { accent-color: var(--rust); height: 8px; width: min(28vw, 220px); }

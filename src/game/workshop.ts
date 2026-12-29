@@ -3,6 +3,7 @@ import { dimensions, clamp, press, shape, sample } from '../model/clay'
 import { Controls, displacement, type Contact } from '../studio/controls'
 import { Studio, type Point, type View } from '../studio/studio'
 import { History } from './history'
+import { nextStage, progress } from './firing'
 
 import { carve, sponge } from '../model/trim'
 import { newPiece, type Piece, type Stage, type TrimTool } from './piece'
@@ -20,18 +21,31 @@ export function useWorkshop() {
   const past = ref(false), future = ref(false)
   const work = shallowRef(newPiece())
   const dims = computed(() => dimensions(work.value.clay))
-  const history = new History(work.value)
+  let history = new History(work.value)
   let studio: Studio
   let controls: Controls
   let changed = false
   let preview = work.value
   let knife: Contact | undefined
   let knifeAge = 0, lastAt = 0
+  const heat = ref(0)
+  let elapsed = 0
+
+  function skip() {
+    if (stage.value === 'bisque' || stage.value === 'kiln') enter(nextStage(stage.value))
+  }
 
   function enter(next: Stage) {
     controls.clear()
     studio.effects.clear()
     stage.value = next
+    elapsed = heat.value = 0
+    if (next === 'glaze') {
+      history = new History(work.value)
+      past.value = future.value = false
+    }
+    studio.clay.material.uniforms.dry.value = ['throw','trim','bisque'].includes(next) ? 0 : 1
+    studio.invalidate()
   }
 
   function cut() {
@@ -92,6 +106,7 @@ export function useWorkshop() {
 
   function keys(e: KeyboardEvent) {
     if (e.target instanceof HTMLInputElement) return
+    if (!['throw','trim','glaze'].includes(stage.value)) return
     if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
       e.preventDefault()
       if (e.shiftKey || e.key.toLowerCase() === 'y') redo()
@@ -107,6 +122,7 @@ export function useWorkshop() {
     controls = new Controls(studio, {
       clay: () => work.value.clay,
       start(p) {
+        if (!['throw','trim'].includes(stage.value)) return false
         contact.value = p
         changed = limited.value = false
         if (stage.value === 'trim') {
@@ -151,6 +167,13 @@ export function useWorkshop() {
       },
     })
     studio.onFrame = (_, dt) => {
+      if (stage.value === 'bisque' || stage.value === 'kiln') {
+        elapsed += dt
+        heat.value = progress(stage.value, elapsed)
+        if (stage.value === 'bisque') studio.clay.material.uniforms.dry.value = heat.value
+        studio.invalidate()
+        if (heat.value === 1) skip()
+      }
       if (knife && knifeAge < 1.12) {
         knifeAge += dt
         trim(knife, knife)
@@ -170,6 +193,6 @@ export function useWorkshop() {
     studio?.dispose()
   })
 
-  return { stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+  return { heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }
