@@ -152,19 +152,26 @@ export class TurningLayer {
     const base = s.project(0, 0)
     const x0 = base.x * ratio,
       y0 = base.y * ratio
-    const radius = Math.max(8.65, this.surface.prepare(c, pitch, clay.material.uniforms.body.value))
-    const lift = c.height * Math.cos(pitch)
+    const clayRadius = this.surface.prepare(c, pitch, clay.material.uniforms.body.value)
+    const radius = Math.max(8.65, clayRadius)
+    const lift = zoom * (c.height * Math.cos(pitch) + clayRadius * Math.sin(pitch))
     const projected = zoom * radius * Math.sin(pitch)
-    // Round outwards so small shape changes reuse the backing stores.
-    const top = Math.min(
+    // A grip often crosses the same height boundary repeatedly. Retain
+    // spare capacity until the projected bounds shrink substantially.
+    let top = Math.min(
       s.canvas.height - 1,
-      Math.max(0, Math.floor((y0 - zoom * lift - projected) / 64) * 64),
+      Math.max(0, Math.floor((y0 - Math.max(lift, projected) - 2) / 64) * 64),
     )
     const bottom = Math.ceil((y0 + projected + zoom * 0.65) / 64) * 64
 
     const left = Math.max(0, Math.floor((x0 - radius * zoom) / 64) * 64)
     const w = Math.min(s.canvas.width, Math.ceil(2 * (x0 - left)))
-    const h = Math.min(bottom, s.canvas.height) - top
+    let h = Math.min(bottom, s.canvas.height) - top
+    const capacity = this.buffer?.height ?? 0
+    if (h <= capacity && capacity - h <= 192 && top >= this.top && top + h <= this.top + capacity) {
+      h = capacity
+      top = this.top
+    }
     this.positionTable(base.x, base.y, scale)
     if (
       !this.buffer ||
@@ -176,8 +183,8 @@ export class TurningLayer {
       this.left = left
       this.ratio = ratio
       this.top = top
-      this.canvas.width = w
-      this.canvas.height = h
+      if (this.canvas.width !== w) this.canvas.width = w
+      if (this.canvas.height !== h) this.canvas.height = h
       Object.assign(this.canvas.style, {
         left: left / ratio + 'px',
         top: top / ratio + 'px',
