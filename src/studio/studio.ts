@@ -1,4 +1,5 @@
 import { Backdrop } from './backdrop'
+import { MotionQuality } from './quality'
 import { VesselPicker } from './pick'
 import { Display } from './display'
 import { StillLife } from './stillLife'
@@ -62,7 +63,8 @@ export class Studio {
   private fit = 20.6
   private minWidth = 13.8
   private diameter = 0
-  private slowFrames = 0
+  private quality = new MotionQuality()
+  private lightweight = false
   private displayed?: Clay
   private pendingClay?: Clay
   private nativeRatio = 1
@@ -183,6 +185,7 @@ export class Studio {
     this.width = Math.max(1, this.canvas.clientWidth)
     this.height = Math.max(1, this.canvas.clientHeight)
     this.nativeRatio = Math.min(devicePixelRatio, this.width < 650 ? 1.6 : 1.8)
+    this.quality.reset()
     this.renderer.setPixelRatio(this.nativeRatio)
     this.span = this.framing
     this.renderer.setSize(this.width, this.height, false)
@@ -245,23 +248,29 @@ export class Studio {
 
   private tick = (time: number) => {
     const dt = Math.min(0.3, (time - (this.last || time)) / 1000)
-    if (this.spinning && !this.frozen && dt) {
-      this.slowFrames = clamp(this.slowFrames + (dt > 0.05 ? 1 : -1), 0, 8)
+    const working = this.bench.metal.visible
+    if (working && this.spinning) this.quality.sample(dt)
+    // Keep the same buffer across successive grips while the wheel turns.
+    // Pausing or viewing a finished piece restores full detail.
+    const lightweight = working && this.quality.reduced && (this.frozen || this.spinning)
+    if (lightweight !== this.lightweight) {
+      this.lightweight = lightweight
+      this.dirty = true
     }
-    // Lower fill cost during actual manipulation on slow devices. Never
-    // change CSS coordinates, raycasting or the tessellation of the outline.
-    const ratio = this.frozen && this.slowFrames >= 4 ? Math.min(this.nativeRatio, 0.68) : this.nativeRatio
+    const ratio = lightweight
+      ? this.quality.ratio(this.nativeRatio, this.width, this.height)
+      : this.nativeRatio
     if (this.renderer.getPixelRatio() !== ratio) {
       this.renderer.setPixelRatio(ratio)
       this.dirty = true
     }
     this.last = time
     const desired = this.framing
-    if (
-      !this.frozen &&
-      (Math.abs(this.center - this.focus) > 0.001 || Math.abs(this.span - desired) > 0.001)
-    ) {
-      const t = 1 - Math.exp(-dt * 9)
+    if (!this.frozen && (this.center !== this.focus || this.span !== desired)) {
+      // A subpixel tail kept invalidating the table long after the wheel
+      // looked steady. End the transition exactly on the fitted camera.
+      const error = Math.abs(this.center - this.focus) + Math.abs(this.span - desired) / 2
+      const t = error * this.scale < 0.45 ? 1 : 1 - Math.exp(-dt * 11)
       this.span = mix(this.span, desired, t)
       this.center = mix(this.center, this.focus, t)
       this.updateCamera()
@@ -286,8 +295,7 @@ export class Studio {
     // STL exports continue to access the exact same full-resolution mesh.
     const surface: Mesh = this.clay
     const full = this.clay.geometry
-    if (this.speed && this.slowFrames >= 4 && (this.spinning || this.frozen))
-      surface.geometry = full.motionSurface()
+    if (this.lightweight) surface.geometry = full.motionSurface()
     try {
       this.backdrop.render(this.renderer, this.camera, this.speed > 0)
     } finally {
