@@ -37,6 +37,14 @@ export function useWorkshop() {
   const helping = ref(false)
   const caption = ref(200)
   const touching = ref(false)
+  const feedback = computed(() => {
+    const p = contact.value
+    if (!p) return
+    // A captured finger can travel past the viewport. Keep the marker on
+    // the finger, but make room for feedback below it near the top edge.
+    const offset = p.y < Math.min(230, innerHeight * 0.4) ? 52 : -88
+    return { '--hint-x': touching.value ? '50%' : p.x + 'px', '--hint-y': p.y + offset + 'px' }
+  })
   function guide(on: boolean) {
     hint.value = on
     remember('guide', on)
@@ -519,6 +527,7 @@ export function useWorkshop() {
     toggleDecoration,
     guide,
     touching,
+    feedback,
     caption,
     message,
     helping,

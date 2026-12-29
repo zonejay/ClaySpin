@@ -59,6 +59,7 @@ const {
   canDecorate,
   toggleDecoration,
   touching,
+  feedback,
   caption,
   message,
   helping,
@@ -202,15 +203,16 @@ const {
       <div v-if="hint && !contact && work.clay.opening < 1" class="beacon" :style="{ top: anchor + 'px' }">
         <ArrowDown />
       </div>
-      <div v-if="contact" class="contact" :style="{ top: contact.y + 'px', left: contact.x + 'px' }">
-        <span v-if="limited">这里已经很薄了</span>
+      <template v-if="contact">
+        <div class="contact" :style="{ top: contact.y + 'px', left: contact.x + 'px' }"></div>
         <span
-          v-else-if="touching && hint && message"
-          class="touch-tip"
-          :style="{ left: 'calc(50% + ' + (projection.x - contact.x) + 'px)' }"
-          >{{ message }}</span
+          v-if="limited || (touching && hint && message)"
+          class="feedback"
+          :class="{ warning: limited }"
+          :style="feedback"
+          >{{ limited ? '这里已经很薄了' : message }}</span
         >
-      </div>
+      </template>
       <template v-if="stage === 'glaze'">
         <svg
           v-if="paintTool === 'dip'"

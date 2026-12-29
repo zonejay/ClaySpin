@@ -124,7 +124,7 @@ header img {
   pointer-events: none;
 }
 .guide,
-.contact span {
+.feedback {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -182,12 +182,15 @@ header img {
   width: 54px;
   height: 54px;
 }
-.contact .touch-tip {
+.feedback {
+  pointer-events: none;
+  left: clamp(calc(var(--edge) + 80px), var(--hint-x), calc(100% - var(--edge) - 80px));
+  top: clamp(80px, var(--hint-y), calc(100% - var(--safe) - 130px));
+  padding: 9px 20px;
   font-size: 12px;
 }
-.contact span {
-  bottom: 72px;
-  padding: 9px 20px;
+.feedback.warning {
+  font-size: 15px;
 }
 .views,
 .spin,
@@ -710,6 +713,9 @@ nav .icon {
   }
 }
 @media (max-width: 760px), (orientation: portrait) and (max-width: 1110px) {
+  .feedback {
+    top: clamp(calc(var(--top) + 119px), var(--hint-y), calc(100% - var(--safe) - 242px));
+  }
   .guide {
     top: max(calc(var(--top) + 119px), var(--caption));
     max-width: 96vw;
@@ -1051,6 +1057,9 @@ nav .icon {
   }
 }
 @media (orientation: landscape) and (max-height: 560px) {
+  .feedback {
+    top: clamp(59px, var(--hint-y), calc(100% - var(--safe) - 106px));
+  }
   :root {
     --safe: max(8px, env(safe-area-inset-bottom));
     --edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
