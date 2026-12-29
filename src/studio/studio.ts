@@ -30,6 +30,9 @@ export class Studio {
   private height = 1
   private focus = 2.2
   private fit = 20.6
+  private minWidth = 13.8
+  private slow = false
+  private nativeRatio = 1
   private zoom = 1
   pitch = PITCH
   spinning = true
@@ -38,7 +41,7 @@ export class Studio {
   get scale() { return this.height * this.zoom / this.span }
 
   constructor(readonly canvas: HTMLCanvasElement, initial: Clay) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true })
     const key = new DirectionalLight(0xffe3bb, 2.2)
     key.position.set(-8, 10, 4)
     const bounce = new DirectionalLight(0xffe7d7, 1.3)
@@ -63,6 +66,7 @@ export class Studio {
 
   fitClay(c: Clay, instant = false) {
     this.focus = c.height * 0.5
+    this.minWidth = Math.max(13.8, Math.max(...c.radius) * 2.65)
     this.fit = Math.max(20.6, c.height * 1.75)
     if (instant) { this.span = this.fit; this.center = this.focus }
     this.dirty = true
@@ -71,7 +75,9 @@ export class Studio {
   private layout() {
     this.width = Math.max(1, this.canvas.clientWidth)
     this.height = Math.max(1, this.canvas.clientHeight)
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.width < 650 ? 1.6 : 1.8))
+    this.nativeRatio = Math.min(devicePixelRatio, this.width < 650 ? 1.6 : 1.8)
+    this.renderer.setPixelRatio(this.nativeRatio)
+    this.span = Math.max(this.fit, this.minWidth * this.height / this.width)
     this.renderer.setSize(this.width, this.height, false)
     this.updateCamera()
   }
@@ -122,9 +128,17 @@ export class Studio {
   }
 
   private tick = (time: number) => {
-    const dt = Math.min(0.08, (time - (this.last || time)) / 1000)
+    const dt = Math.min(0.3, (time - (this.last || time)) / 1000)
+    if (dt > 0.065 && this.spinning) this.slow = true
+    // Lower fill cost during actual manipulation on slow devices. Never
+    // change CSS coordinates, raycasting or the tessellation of the outline.
+    const ratio = this.frozen && this.slow ? Math.min(this.nativeRatio, 0.68) : this.nativeRatio
+    if (this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setPixelRatio(ratio)
+      this.dirty = true
+    }
     this.last = time
-    const desired = Math.max(this.fit, 13.8 * this.height / this.width)
+    const desired = Math.max(this.fit, this.minWidth * this.height / this.width)
     if (!this.frozen && (Math.abs(this.center - this.focus) > 0.001 || Math.abs(this.span - desired) > 0.001)) {
       const t = 1 - Math.exp(-dt * 9)
       this.span = mix(this.span, desired, t)

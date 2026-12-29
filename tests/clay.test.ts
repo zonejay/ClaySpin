@@ -48,3 +48,14 @@ describe('泥量与壁厚', () => {
     }
   })
 })
+
+import { displacement } from '../src/studio/controls'
+
+it('左右手势镜像且脱离轮廓后仍以初始抓取点为准', () => {
+  const start = { x: 400, y: 300, at: 0.6, side: 1, scale: 40, pitch: 0.35, touch: false }
+  const a = displacement(start, { x: 340, y: 200 })
+  const b = displacement({ ...start, x: 100, side: -1 }, { x: 160, y: 200 })
+  expect(a).toEqual(b)
+  expect(a.radial).toBeLessThan(0)
+  expect(a.vertical).toBeGreaterThan(2)
+})

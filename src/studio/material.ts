@@ -63,7 +63,7 @@ void main() {
   vec3 sun = normalize(vec3(-0.85, 0.86, 0.32));
   float NoL = dot(N,sun);
   float light = smoothstep(-0.5,1.1, NoL);
-  float ao = 1.0 - info.x * clamp((height - local.y) * 0.5, 0., 0.79);
+  float ao = 1.0 - info.x * clamp((height - local.y) * 0.5, 0., 0.67);
   float shade = 0.68 + 0.32 * smoothstep(0.,0.55,local.y);
   vec3 tint = mix(vec3(0.41,0.19,0.105), vec3(0.88,0.56,0.365), light);
   tint += 0.045 * max(0., -NoL) + 0.046 * cloud;

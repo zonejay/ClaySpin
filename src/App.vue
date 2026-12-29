@@ -1,29 +1,43 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import { lump } from './model/clay'
-import { Studio } from './studio/studio'
+import { ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { useWorkshop } from './game/workshop'
+import './style.css'
 
-const canvas = ref<HTMLCanvasElement>()
-const failed = ref(false)
-let studio: Studio
-onMounted(() => {
-  try { studio = new Studio(canvas.value!, lump()) }
-  catch (error) { console.error(error); failed.value = true }
-})
-onUnmounted(() => studio?.dispose())
+const { failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+  toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
 
 <template>
   <main>
     <canvas ref="canvas" aria-label="陶轮与陶泥"></canvas>
-    <p v-if="failed">无法启动 WebGL 2，请开启浏览器硬件加速后刷新，或换用支持 WebGL 2 的浏览器。</p>
+    <div class="shade"></div>
+    <div v-if="failed" class="paper failure">无法启动 WebGL 2，请开启浏览器硬件加速后刷新，或换用支持 WebGL 2 的浏览器。</div>
+    <template v-else>
+      <header><img src="/seal.svg" alt="">泥间</header>
+      <div v-if="hint && !contact" class="guide" :style="{ top: Math.max(100, anchor - 130) + 'px' }">
+        <Hand :size="20" />{{ work.clay.opening < 1 ? '按住泥团顶部，向下压出一个窝' : '捏住泥壁，慢慢向上提拉' }}
+        <button aria-label="跳过引导" @click="hint = false"><X :size="16"/></button>
+      </div>
+      <div v-if="hint && !contact && work.clay.opening < 1" class="beacon" :style="{ top: anchor+'px' }"><ArrowDown /></div>
+      <div v-if="contact" class="contact" :style="{ top: contact.y+'px', left: contact.x+'px' }">
+        <span v-if="limited">这里已经很薄了</span>
+      </div>
+      <div class="views paper">
+        <button @click="view('front')"><MousePointer2/>正视</button>
+        <button @click="view('top')"><CircleDot/>俯视</button>
+        <button @click="view('home')"><Scan/>回正</button>
+      </div>
+      <button class="spin paper" @click="toggleWheel"><Pause v-if="spinning"/><Play v-else/>{{ spinning ? '暂停转盘' : '启动转盘' }}</button>
+      <div class="dock">
+        <div class="tools paper">
+          <span class="held"><Hand/>手塑</span>
+          <div class="divider"></div>
+          <button :disabled="!past" @click="undo" title="撤销 (Ctrl+Z)"><Undo2/>撤销</button>
+          <button :disabled="!future" @click="redo" title="重做 (Ctrl+Shift+Z)"><Redo2/>重做</button>
+          <button :disabled="!past" @click="reset"><RotateCcw/>重置</button>
+        </div>
+      </div>
+      <output v-if="work.clay.opening > 0" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm</output>
+    </template>
   </main>
 </template>
-
-<style>
-body { margin: 0; background: #e9d2b1; }
-main { position: fixed; inset: 0; overflow: hidden; }
-main::before { content: ''; position: absolute; inset: -2%; background: url('/studio.webp') center top / 100% max(40%, 34vw) no-repeat; filter: blur(3px); }
-canvas { position: absolute; width: 100%; height: 100%; touch-action: none; }
-p { position: absolute; inset: 40% 15% auto; padding: 20px; background: #fcf3e4; }
-</style>

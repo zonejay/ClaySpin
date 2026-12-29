@@ -1,0 +1,53 @@
+:root {
+  color: #412b20;
+  font: 15px/1.5 "PingFang SC", "Microsoft Yahei", "Noto Sans CJK SC", sans-serif;
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  --rust: #b14f2b;
+  --paper: #fff8eafa;
+  --edge: clamp(16px, 2.4vw, 40px);
+  --safe: max(22px, env(safe-area-inset-bottom));
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: #e9d2b1; user-select: none; overscroll-behavior: none; }
+main { position: fixed; inset: 0; overflow: hidden; }
+main::before { content: ''; position: absolute; inset: -2%; background: url('/studio.webp') center top / 100% max(40%, 34vw) no-repeat; filter: blur(3px); }
+canvas { position: absolute; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.shade { pointer-events: none; position: absolute; inset: 0; background: radial-gradient(ellipse,transparent 50%,#3a190b40); }
+button, input { font: inherit; color: inherit; }
+button { display: inline-flex; justify-content: center; align-items: center; min-width: 44px; min-height: 44px; gap: 6px; padding: 0; background: transparent; border: 0; border-radius: 14px; cursor: pointer; transition: color .18s, background .18s, transform .18s; touch-action: manipulation; }
+button:not(:disabled):hover { color: var(--rust); background-color: #b967351a; }
+button:active:not(:disabled) { transform: scale(.96); }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible { outline: 3px solid #2e7166; }
+svg { flex-shrink: 0; stroke-width: 1.75; }
+.paper { background: var(--paper); border: 1px solid #fffcf1; box-shadow: 0 6px 24px #35170420, 0 2px 5px #44200d1a; border-radius: 20px; }
+.failure { position: absolute; inset: 40% 15% auto; padding: 24px; }
+header { position: absolute; top: 24px; left: var(--edge); font: bold 34px/1 var(--serif); color: #392114; display: flex; align-items: center; gap: 11px; letter-spacing: .12em; text-shadow: 0 1px 12px #fff2d9; }
+header img { width: 44px; }
+.guide, .contact span { display: flex; align-items: center; gap: 11px; background: #39271de0; color: #fff7e7; letter-spacing: .04em; border-radius: 26px; position: absolute; left: 50%; transform: translateX(-50%); box-shadow: 0 4px 20px #29120225; white-space: nowrap; padding: 0 3px 0 20px; }
+.guide button { color: #ffefd7be; border-radius: 50%; margin-left: -5px; }
+.guide button:hover { color: white; }
+.beacon, .contact { pointer-events: none; position: absolute; left: 50%; transform: translate(-50%,-50%); border: 2px solid #fff7d9e8; width: 66px; height: 30px; border-radius: 50%; background: #fff6d749; box-shadow: 0 0 0 9px #ffe0a329, 0 0 18px #ffe5a4; }
+.beacon svg { position: absolute; left: 50%; top: -37px; translate: -50% 0; stroke-width: 2.3; color: white; animation: push 1.7s infinite; filter: drop-shadow(0 1px 3px #74320caa); }
+@keyframes push { 50% { transform: translateY(10px); } }
+.contact { width: 54px; height: 54px; }
+.contact span { bottom: 72px; padding: 9px 20px; }
+.views, .spin, .readout { position: absolute; }
+.views { right: var(--edge); top: 50%; transform: translateY(-50%); padding: 6px; }
+.views button, .tools button, .held { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 64px; height: 60px; gap: 3px; font-size: 13px; }
+.views button { width: 50px; }
+.spin { left: var(--edge); bottom: calc(var(--safe) + 15px); font-size: 14px; padding: 0 16px; border-radius: 28px; }
+.spin svg { width: 17px; height: 17px; fill: currentColor; }
+.dock { display: flex; gap: 16px; align-items: center; position: absolute; bottom: var(--safe); left: 50%; transform: translateX(-50%); }
+.tools { display: flex; align-items: center; padding: 6px; }
+.held { color: var(--rust); background: #f5e1cb; border-radius: 14px; font-weight: 600; }
+.divider { height: 36px; width: 1px; background: #cbb8a475; margin: 0 10px; }
+.readout { top: 100px; left: var(--edge); pointer-events: none; padding: 10px 16px; }
+@media(max-width: 700px) {
+  .views { display: flex; top: auto; bottom: calc(var(--safe) + 84px); transform: none; padding: 0 4px; }
+  .views button { width: 45px; height: 46px; font-size: 10px; gap: 0; }
+  .views svg { width: 18px; }
+  .spin { bottom: calc(var(--safe) + 85px); }
+  .guide { font-size: 13px; gap: 7px; }
+}
