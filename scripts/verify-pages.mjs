@@ -181,6 +181,7 @@ async function play(browser, mobile) {
     return {
       asset: document.querySelector('script[type="module"][src]')?.getAttribute('src'),
       software: /SwiftShader|llvmpipe/i.test(renderer),
+      layered: Boolean(document.querySelector('canvas[aria-hidden]:not([hidden])')),
       pixels: [canvas.width, canvas.height],
     }
   })
@@ -198,11 +199,74 @@ async function play(browser, mobile) {
     moveP95: percentile(moves, 0.95),
     sizes: [opened, pulled, flared].map((s) => s.match(/[\d.]+ cm/g)?.slice(0, 2)),
   })
+
+  if (!mobile) {
+    // Keep the short opening/pulling/flaring benchmark above comparable
+    // across releases. Separately stream mouse input faster than 60 Hz,
+    // bounding the backlog instead of waiting for a paint after every move.
+    const x = width / 2 + 3.72 * scale
+    const y = height / 2 - 2.1 * scale
+    const intervals = []
+    const timings = []
+    const runs = []
+    let dispatched = 0
+    for (let round = 0; round < 3; round++) {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.locator('.contact').waitFor()
+      await sample()
+      const start = performance.now()
+      const pending = new Set()
+      while (performance.now() - start < 4000) {
+        const t = (performance.now() - start) * 0.004
+        const event = session.send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          x: x + 42 * Math.sin(t),
+          y: y - 40 * (1 - Math.cos(t)),
+          button: 'left',
+          buttons: 1,
+          pointerType: 'mouse',
+        })
+        pending.add(event)
+        dispatched++
+        event.then(() => pending.delete(event))
+        if (pending.size >= 5) await Promise.race(pending)
+        await delay(9)
+      }
+      await Promise.all(pending)
+      const result = await sample()
+      assert.ok(result.frames.length && result.moves.length, 'Missing sustained drag samples')
+      assert.notEqual(await read(), flared, 'The continuous stroke must reshape the cup')
+      runs.push(hz(result.frames))
+      intervals.push(...result.frames)
+      timings.push(...result.moves)
+      // The return to the original grip cancels the stroke. No new undo
+      // entries or smoothing are allowed, even after a long movement.
+      await page.mouse.move(x, y)
+      await page.mouse.up()
+      assert.equal(await read(), flared)
+    }
+    report('ClaySpin-desktop-continuous', {
+      runs,
+      dragHz: hz(intervals),
+      dragFrames: intervals.length,
+      frameP95: percentile(intervals, 0.95),
+      frameP99: percentile(intervals, 0.99),
+      over25ms: intervals.filter((t) => t > 25).length,
+      dispatched,
+      moves: timings.length,
+      moveP95: percentile(timings, 0.95),
+    })
+  }
   await click('暂停转盘')
   await page.waitForFunction(() => {
     const canvas = document.querySelector('canvas')
     const pixelRatio = Math.min(devicePixelRatio, innerWidth < 650 ? 1.6 : 1.8)
-    return canvas.width === Math.floor(innerWidth * pixelRatio)
+    return (
+      canvas.width === Math.floor(innerWidth * pixelRatio) &&
+      getComputedStyle(canvas).opacity === '1' &&
+      !document.querySelector('canvas[aria-hidden]:not([hidden])')
+    )
   })
   await click('启动转盘')
   await click('修坯')
