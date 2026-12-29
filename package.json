@@ -1,0 +1,29 @@
+{
+  "name": "clayspin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.96.0",
+    "three": "^0.183.2",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.183.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "typescript": "5.9",
+    "vite": "^8.4.6",
+    "vitest": "^4.1.12",
+    "vue-tsc": "^3.4.5"
+  }
+}
