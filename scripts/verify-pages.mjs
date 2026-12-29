@@ -200,12 +200,13 @@ async function play(browser, mobile) {
     sizes: [opened, pulled, flared].map((s) => s.match(/[\d.]+ cm/g)?.slice(0, 2)),
   })
 
-  if (!mobile) {
+  async function continuous(label, screen) {
     // Keep the short opening/pulling/flaring benchmark above comparable
     // across releases. Separately stream mouse input faster than 60 Hz,
     // bounding the backlog instead of waiting for a paint after every move.
-    const x = width / 2 + 3.72 * scale
-    const y = height / 2 - 2.1 * scale
+    const factor = screen.height / height
+    const x = screen.width / 2 + 3.72 * scale * factor
+    const y = screen.height / 2 - 2.1 * scale * factor
     const intervals = []
     const timings = []
     const runs = []
@@ -221,8 +222,8 @@ async function play(browser, mobile) {
         const t = (performance.now() - start) * 0.004
         const event = session.send('Input.dispatchMouseEvent', {
           type: 'mouseMoved',
-          x: x + 42 * Math.sin(t),
-          y: y - 40 * (1 - Math.cos(t)),
+          x: x + factor * 42 * Math.sin(t),
+          y: y - factor * 40 * (1 - Math.cos(t)),
           button: 'left',
           buttons: 1,
           pointerType: 'mouse',
@@ -246,7 +247,12 @@ async function play(browser, mobile) {
       await page.mouse.up()
       assert.equal(await read(), flared)
     }
-    report('ClaySpin-desktop-continuous', {
+    const pixels = await page
+      .locator('canvas[aria-label="陶轮与陶泥"]')
+      .evaluate((canvas) => [canvas.width, canvas.height])
+    report(label, {
+      viewport: [screen.width, screen.height],
+      pixels,
       runs,
       dragHz: hz(intervals),
       dragFrames: intervals.length,
@@ -257,6 +263,15 @@ async function play(browser, mobile) {
       moves: timings.length,
       moveP95: percentile(timings, 0.95),
     })
+  }
+  if (!mobile) {
+    await continuous('ClaySpin-desktop-continuous', viewport)
+    const wide = { width: 1920, height: 1080 }
+    await page.setViewportSize(wide)
+    await delay(2200)
+    await shot('wide')
+    await continuous('ClaySpin-desktop-1080p', wide)
+    await page.setViewportSize(viewport)
   }
   await click('暂停转盘')
   await page.waitForFunction(() => {

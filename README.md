@@ -40,7 +40,7 @@ npm run test:e2e
 
 每次推送到 `main` 都会触发[自动部署](https://github.com/zonejay/ClaySpin/actions/workflows/pages.yml)。单元测试、类型检查和生产构建通过后，工作流将 `dist/` 的内容发布到 `gh-pages` 分支根目录。游戏源码只需在 `main` 更新。
 
-发布后，工作流会核对[线上版本](https://zonejay.github.io/ClaySpin/version.txt)与本次提交号，并用 Chrome 在桌面和模拟手机上验证开孔、提拉、扩口、撤销与重做、修坯、施釉、开窑和交付。桌面还会连续拖动三轮，每轮 4 秒。Actions 的 verify 作业记录帧率、帧间隔和输入处理耗时。帧率按浏览器动画回调间隔计算，受设备、软件渲染和负载影响。需要重新发布时，可在 Actions 中选择该工作流，点击 **Run workflow** 并选择 `main`。
+发布后，工作流会核对[线上版本](https://zonejay.github.io/ClaySpin/version.txt)与本次提交号，并用 Chrome 在桌面和模拟手机上验证开孔、提拉、扩口、撤销与重做、修坯、施釉、开窑和交付。桌面还会在 1440 × 900 和 1920 × 1080 两种窗口下各连续拖动三轮，每轮 4 秒。Actions 的 verify 作业记录帧率、帧间隔和输入处理耗时。帧率按浏览器动画回调间隔计算，受设备、软件渲染和负载影响。需要重新发布时，可在 Actions 中选择该工作流，点击 **Run workflow** 并选择 `main`。
 
 ## 实现与边界
 
