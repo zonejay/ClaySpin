@@ -282,7 +282,17 @@ export class Studio {
       this.oakVersion = this.bench.oak.version
       this.backdrop.invalidate()
     }
-    this.backdrop.render(this.renderer, this.camera, this.speed > 0)
+    // Use a light index only for this draw. Input, painting, portraits and
+    // STL exports continue to access the exact same full-resolution mesh.
+    const surface: Mesh = this.clay
+    const full = this.clay.geometry
+    if (this.speed && this.slowFrames >= 4 && (this.spinning || this.frozen))
+      surface.geometry = full.motionSurface()
+    try {
+      this.backdrop.render(this.renderer, this.camera, this.speed > 0)
+    } finally {
+      surface.geometry = full
+    }
     this.dirty = false
   }
 

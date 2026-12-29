@@ -1,4 +1,12 @@
-import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Sphere, type Ray } from 'three'
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  DynamicDrawUsage,
+  Sphere,
+  type Ray,
+  type TypedArray,
+} from 'three'
 import { boreAt, bottom, inner, mix, N, sample, type Clay } from './clay'
 
 const BEVEL = 6
@@ -16,6 +24,8 @@ export class VesselGeometry extends BufferGeometry {
   private count = 0
   private readonly solid: BufferAttribute
   private readonly hollow: BufferAttribute
+  private draft?: BufferGeometry
+  private draftDirty = true
 
   constructor(readonly segments = 128) {
     super()
@@ -45,18 +55,7 @@ export class VesselGeometry extends BufferGeometry {
       idx[k++] = i + 2
       idx[k++] = i + 1
     }
-    for (let r = 1; r < MAX_RINGS; r++) {
-      for (let i = 0; i < segments; i++) {
-        const a = 1 + (r - 1) * this.stride + i
-        const b = a + this.stride
-        idx[k++] = a
-        idx[k++] = a + 1
-        idx[k++] = b
-        idx[k++] = b
-        idx[k++] = a + 1
-        idx[k++] = b + 1
-      }
-    }
+    for (let r = 1; r < MAX_RINGS; r++) k = this.strip(idx, k, r - 1, r)
     const capped = (rings: number) => {
       const stop = 3 * segments + 6 * segments * (rings - 1)
       const fan = idx.slice(0, stop + 3 * segments)
@@ -69,6 +68,20 @@ export class VesselGeometry extends BufferGeometry {
     }
     this.solid = capped(N + 2 * BEVEL + TOP + 1)
     this.hollow = capped(MAX_RINGS)
+  }
+
+  private strip(buffer: TypedArray, k: number, from: number, to: number) {
+    for (let i = 0; i < this.segments; i++) {
+      const a = 1 + from * this.stride + i
+      const b = 1 + to * this.stride + i
+      buffer[k++] = a
+      buffer[k++] = a + 1
+      buffer[k++] = b
+      buffer[k++] = b
+      buffer[k++] = a + 1
+      buffer[k++] = b + 1
+    }
+    return k
   }
 
   private add(r: number, y: number) {
@@ -119,6 +132,71 @@ export class VesselGeometry extends BufferGeometry {
     }
   }
 
+  /** While rotating on slow devices, merge nearly straight strips of the
+   * walls. Keep every angular segment, the foot, the lip, and engraved lines.
+   * Picking and export always use this geometry's original full index. */
+  motionSurface(): BufferGeometry {
+    if (!this.draft) {
+      this.draft = new BufferGeometry()
+      for (const [name, attr] of Object.entries(this.attributes)) this.draft.setAttribute(name, attr)
+      const indices = new Uint32Array(this.hollow.count)
+      this.draft.setIndex(new BufferAttribute(indices, 1).setUsage(DynamicDrawUsage))
+      this.draft.boundingSphere = this.boundingSphere
+    }
+    if (!this.draftDirty) return this.draft
+    const { segments: n, count } = this
+    const startInner = N + 3 * BEVEL + TOP
+    const index = this.draft.index!
+    const buffer = index.array
+    const full = this.index!.array
+    buffer.set(full.subarray(0, 3 * n))
+    let k = 3 * n
+    for (let row = 0; row < count - 1;) {
+      let to = row + 1
+      if (row >= BEVEL && row < BEVEL + N) to = Math.min(row + 8, BEVEL + N)
+      else if (row >= startInner && row < startInner + N) to = Math.min(row + 8, startInner + N)
+      while (to > row + 1 && !this.straight(row, to)) to--
+      k = this.strip(buffer, k, row, to)
+      row = to
+    }
+    buffer.set(full.subarray(-3 * n), k)
+    k += 3 * n
+    this.draft.setDrawRange(0, k)
+    index.clearUpdateRanges()
+    index.addUpdateRange(0, k)
+    index.needsUpdate = true
+    this.draftDirty = false
+    return this.draft
+  }
+
+  private straight(from: number, to: number) {
+    const { radii, stride } = this
+    const { normal, surface } = this.attributes
+    const a = from * stride + 1
+    const b = to * stride + 1
+    if (surface.getY(a) || surface.getY(b)) return false
+    for (let j = from + 1; j < to; j++) {
+      const t = (j - from) / (to - from)
+      const i = j * stride + 1
+      // Wall rings are evenly spaced in height. Bound radial error to
+      // 0.05 mm and preserve changes in the normal that carry highlights.
+      if (
+        surface.getY(i) ||
+        Math.abs(radii[j] - mix(radii[from], radii[to], t)) > 0.005 ||
+        Math.abs(normal.getY(i) - mix(normal.getY(a), normal.getY(b), t)) > 0.012 ||
+        Math.abs(normal.getZ(i) - mix(normal.getZ(a), normal.getZ(b), t)) > 0.012 ||
+        Math.abs(surface.getZ(i) - mix(surface.getZ(a), surface.getZ(b), t)) > 0.02
+      )
+        return false
+    }
+    return true
+  }
+
+  override dispose() {
+    this.draft?.dispose()
+    super.dispose()
+  }
+
   /** Restrict precise triangle tests to annuli the local ray can cross.
    * The fan caps and horizontal parts of the lip need testing too. */
   rayBands(ray: Ray, visit: (start: number, length: number) => void) {
@@ -162,6 +240,7 @@ export class VesselGeometry extends BufferGeometry {
   }
 
   update(c: Clay) {
+    this.draftDirty = true
     this.profile(c)
     const { position, normal, uv, surface } = this.attributes
     const { segments: n, stride } = this
