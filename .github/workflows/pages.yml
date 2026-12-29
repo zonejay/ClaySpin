@@ -41,7 +41,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      pages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,15 +61,10 @@ jobs:
           git add -- .nojekyll index.html assets THIRD_PARTY_LICENSES.md version.txt
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if ! git diff --cached --quiet; then
-            git commit -m "deploy: publish ClaySpin ${GITHUB_SHA:0:12}"
-            git push origin HEAD:refs/heads/gh-pages
-          fi
-      # Pushes made with GITHUB_TOKEN do not automatically build branch-based Pages.
-      - name: Request a Pages build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          # A push to this repository's publishing branch starts the Pages build.
+          # A manual rerun can republish the same revision without changing files.
+          git commit --allow-empty -m "deploy: publish ClaySpin ${GITHUB_SHA:0:12}"
+          git push origin HEAD:refs/heads/gh-pages
 
   verify:
     needs: publish
