@@ -19,6 +19,12 @@ import { newPiece, type Piece, type Stage, type TrimTool } from './piece'
 export function useWorkshop() {
   const canvas = useTemplateRef<HTMLCanvasElement>("canvas")
   const failed = ref(false)
+  const decorated = ref(false)
+  const canDecorate = ref(false)
+  function toggleDecoration() {
+    decorated.value = studio.decoration.visible = !decorated.value
+    studio.invalidate()
+  }
   const stage = ref<Stage>('throw')
   const trimTool = ref<TrimTool>('sponge')
   const spinning = ref(true)
@@ -166,7 +172,8 @@ export function useWorkshop() {
     }
     stage.value = next
     const mode = next === 'admire' ? 'admire' : (next === 'kiln' || next === 'reveal') ? 'kiln' : 'wheel'
-    studio.present(work.value.clay, mode)
+    studio.present(work.value.clay, mode, work.value.orderId)
+    decorated.value = canDecorate.value = studio.decoration.children.length > 0
     if (next === 'throw' || next === 'trim') fit()
     if (next === 'kiln') studio.view('home')
     elapsed = heat.value = 0
@@ -392,7 +399,7 @@ export function useWorkshop() {
     collection.close()
   })
 
-  return { guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
+  return { decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
     download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleHelp, SquareDashedBottom, Volume2, VolumeX, LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { Flower2, CircleHelp, SquareDashedBottom, Volume2, VolumeX, LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
 import { ref } from 'vue'
 import GlazeCabinet from './components/GlazeCabinet.vue'
 import Steps from './components/Steps.vue'
@@ -16,7 +16,7 @@ import { useWorkshop } from './game/workshop'
 import './style.css'
 
 const cabinet = ref(false)
-const { touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
+const { decorated, canDecorate, toggleDecoration, touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
   leaveArt, duplicate, collect, download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
@@ -85,6 +85,7 @@ const { touching, caption, message, helping, guide, audible, toggleAudio, buy, p
         </div>
       </template>
       <div v-if="stage !== 'kiln' && stage !== 'reveal'" class="views paper">
+        <button v-if="canDecorate" :aria-pressed="decorated" @click="toggleDecoration"><Flower2/>摆件</button>
         <button v-if="work.clay.opening && ['throw','trim'].includes(stage)" :aria-pressed="measures" @click="measures=!measures"><Ruler/>尺寸</button>
         <button @click="view('front')"><SquareDashedBottom/>正视</button>
         <button @click="view('top')"><CircleDot/>俯视</button>

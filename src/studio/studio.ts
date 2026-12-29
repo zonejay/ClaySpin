@@ -1,3 +1,5 @@
+import { StillLife } from './stillLife'
+import type { OrderId } from '../game/orders'
 import { GlazeMap } from './paint'
 import { TrimEffects } from './effects'
 import {
@@ -17,6 +19,7 @@ const PITCH = 0.397
 export class Studio {
   readonly renderer: WebGLRenderer
   readonly scene = new Scene()
+  readonly decoration = new StillLife()
   readonly glaze = new GlazeMap()
   readonly effects = new TrimEffects(this.scene)
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 250)
@@ -54,7 +57,7 @@ export class Studio {
     const bounce = new DirectionalLight(0xffe7d7, 1.3)
     bounce.position.set(3, 4, -7)
     this.scene.add(new HemisphereLight(0xfff6e9, 0xbb8263, 1.38), key, bounce)
-    this.bench.wheel.add(this.clay)
+    this.bench.wheel.add(this.clay,this.decoration)
     this.clay.material.uniforms.glaze.value = this.glaze
     this.display(initial)
     this.fitClay(initial, true)
@@ -72,7 +75,7 @@ export class Studio {
     this.dirty = true
   }
 
-  present(c: Clay, mode: 'kiln' | 'admire' | 'wheel') {
+  present(c: Clay, mode: 'kiln' | 'admire' | 'wheel', orderId: OrderId) {
     const { metal, fixed, plinth, board, stand } = this.bench
     const kiln = mode === 'kiln', finished = mode === 'admire'
     metal.visible = fixed.visible = !kiln && !finished
@@ -82,9 +85,15 @@ export class Studio {
     stand.value = finished ? plinth.scale.x * 6.2 : 8.6
     this.clay.material.uniforms.fired.value = finished ? 1 : 0
     this.clay.material.uniforms.glow.value = kiln ? 0 : -1
+    if (!finished) this.decoration.dispose()
     this.speed = finished ? 0.23 : kiln ? 0 : 1.18
     this.fitClay(c)
     if (finished || kiln) this.fit = Math.max(15.9, c.height * 1.75)
+    if (finished && this.decoration.arrange(orderId,c) && orderId === 'vase') {
+      this.focus += 2.1
+      this.subjectHeight += 5.9
+      this.fit = Math.max(this.fit, this.subjectHeight * 1.62)
+    }
     this.dirty = true
   }
 
