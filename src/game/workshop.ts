@@ -5,6 +5,7 @@ import { Studio, type Point, type Projection, type View } from '../studio/studio
 import { History } from './history'
 import { nextStage, progress, temperature } from './firing'
 
+import { compare, score } from './scoring'
 import { findOrder, type OrderId } from './orders'
 import { usePainter } from './painter'
 import { carve, sponge } from '../model/trim'
@@ -43,7 +44,10 @@ export function useWorkshop() {
     if (work.value.clay.opening > 0) pending.value = id
     else restart(id)
   }
-  const dims = computed(() => dimensions(work.value.clay))
+  const dims = shallowRef(dimensions(work.value.clay))
+  const advice = computed(() => order.value && work.value.clay.opening === 1
+    ? compare(work.value.clay, order.value).advice : '')
+  const result = computed(() => stage.value === 'admire' ? score(work.value) : null)
   let history = new History(work.value)
   let studio: Studio
   let controls: Controls
@@ -123,6 +127,7 @@ export function useWorkshop() {
 
   function show(piece: Piece) {
     work.value = preview = piece
+    dims.value = dimensions(piece.clay)
     studio.display(piece.clay)
     studio.glaze.setLayer(piece.layer)
     fit()
@@ -212,6 +217,7 @@ export function useWorkshop() {
           preview = { ...work.value, clay: result.clay }
         }
         changed = true
+        dims.value = dimensions(preview.clay)
         studio.display(preview.clay)
       },
       end() {
@@ -258,6 +264,6 @@ export function useWorkshop() {
     studio?.dispose()
   })
 
-  return { order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+  return { advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

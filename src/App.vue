@@ -9,7 +9,7 @@ import { glazes } from './model/glaze'
 import { useWorkshop } from './game/workshop'
 import './style.css'
 
-const { order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+const { advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
 
@@ -66,7 +66,7 @@ const { order, choosing, pending, choose, outline, showOutline, measures, projec
         </div>
       </template>
       <div v-if="stage !== 'kiln' && stage !== 'reveal'" class="views paper">
-        <button v-if="stage !== 'admire'" :aria-pressed="measures" @click="measures=!measures"><Ruler/>尺寸</button>
+        <button v-if="work.clay.opening && ['throw','trim'].includes(stage)" :aria-pressed="measures" @click="measures=!measures"><Ruler/>尺寸</button>
         <button @click="view('front')"><MousePointer2/>正视</button>
         <button @click="view('top')"><CircleDot/>俯视</button>
         <button @click="view('home')"><Scan/>回正</button>
@@ -104,10 +104,15 @@ const { order, choosing, pending, choose, outline, showOutline, measures, projec
         <button @click="skip">跳过</button>
       </div>
       <div v-if="stage === 'reveal'" class="dock"><button class="primary" @click="enter('admire')">开窑 <ArrowRight/></button></div>
+      <aside v-if="stage === 'admire' && result" class="ticket result paper">
+        <h2>{{ order?.title }} · {{ result.total }} 分</h2>
+        <div><small v-for="(value,key) in result.parts" :key="key">{{key}} {{value}}</small></div>
+        <p>{{ result.feedback }}</p>
+      </aside>
       <div v-if="stage === 'admire'" class="dock">
         <button class="primary" @click="restart()">再做一次 <ArrowRight/></button>
       </div>
-      <output v-if="measures && work.clay.opening > 0 && ['throw','trim'].includes(stage)" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm</output>
+      <output v-if="measures && work.clay.opening > 0 && ['throw','trim'].includes(stage)" class="readout paper">高 {{ dims.height.toFixed(1) }} cm　口径 {{ dims.mouth.toFixed(1) }} cm<small v-if="advice">{{ advice }}</small></output>
     </template>
   </main>
 </template>
