@@ -72,6 +72,7 @@ export class Studio {
   private lightweight = false
   private displayed?: Clay
   private pendingClay?: Clay
+  private touchViewport = false
   private nativeRatio = 1
   private zoom = 1
   pitch = PITCH
@@ -189,6 +190,7 @@ export class Studio {
   private layout() {
     this.width = Math.max(1, this.canvas.clientWidth)
     this.height = Math.max(1, this.canvas.clientHeight)
+    this.touchViewport = this.width < 960 && matchMedia('(pointer: coarse)').matches
     this.nativeRatio = Math.min(devicePixelRatio, this.width < 650 ? 1.6 : 1.8)
     this.quality.reset()
     this.renderer.setPixelRatio(this.nativeRatio)
@@ -256,7 +258,7 @@ export class Studio {
     const { dry, painted } = this.clay.material.uniforms
     return (
       !this.previewFailed &&
-      this.width >= 960 &&
+      (this.width >= 960 || this.touchViewport) &&
       this.bench.metal.visible &&
       dry.value === 0 &&
       painted.value === 0
