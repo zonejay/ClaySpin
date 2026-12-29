@@ -69,7 +69,7 @@ progress { accent-color: var(--rust); height: 8px; width: min(28vw, 220px); }
 .palette { position: absolute; bottom: calc(var(--safe) + 92px); left: 50%; transform: translateX(-50%); display: flex; padding: 5px 8px; gap: 4px; }
 .palette button { width: 62px; font-size: 12px; gap: 3px; flex-direction: column; padding: 6px; }
 .palette button[aria-pressed=true] { background-color: #ead9c3; font-weight: bold; }
-.palette i { display: inline-block; width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 1px 2px #2910073d, inset -3px -4px 7px #26100444, inset 2px 3px 4px #fff7; background-image: radial-gradient(circle at 34% 23%, #ffffffa3 3%, transparent 18%); }
+.chip { display: inline-block; width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 1px 2px #2910073d, inset -3px -4px 7px #26100444, inset 2px 3px 4px #fff7; background-image: radial-gradient(circle at 34% 23%, #ffffffa3 3%, transparent 18%); }
 .palette button[aria-pressed=true] i { outline: 2px solid var(--rust); outline-offset: 2px; }
 .hearth, .hearth div { position: absolute; inset: 0; pointer-events: none; }
 .hearth { background: radial-gradient(ellipse at 50% 64%, #99472a, #452112 41%,#21110d 72%); }

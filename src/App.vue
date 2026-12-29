@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { LibraryBig, Coins, ChevronDown, ScanLine, Ruler, Sprout, Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { ref } from 'vue'
+import GlazeCabinet from './components/GlazeCabinet.vue'
 import Shelf from './components/Shelf.vue'
 import Finish from './components/Finish.vue'
 import Silhouette from './components/Silhouette.vue'
@@ -11,7 +13,8 @@ import { glazes } from './model/glaze'
 import { useWorkshop } from './game/workshop'
 import './style.css'
 
-const { profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
+const cabinet = ref(false)
+const { buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
   leaveArt, duplicate, collect, download, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
@@ -26,9 +29,10 @@ const { profile, name, shelf, gallery, visiting, ready, saved, busy, notice, tem
     <div v-if="failed" class="paper failure">无法启动 WebGL 2，请开启浏览器硬件加速后刷新，或换用支持 WebGL 2 的浏览器。</div>
     <template v-else-if="ready">
       <nav v-if="!['bisque','kiln','reveal'].includes(stage)">
-        <span class="coins paper"><Coins :size="19"/>{{profile.coins}}</span>
+        <button class="coins paper" title="釉色匣 · 兑换釉色" aria-label="釉色匣" @click="cabinet=true"><Coins :size="19"/>{{profile.coins}}</button>
         <button class="paper shelf" aria-label="作品架" @click="shelf = true"><LibraryBig :size="20"/><span>作品架</span></button>
       </nav>
+      <GlazeCabinet v-if="cabinet" :profile="profile" :busy="busy" @close="cabinet=false" @buy="buy"/>
       <Shelf v-if="shelf" :gallery="gallery" @close="shelf=false" @open="openArt"/>
       <span v-if="temporary" class="temporary">仅本页保存</span>
       <div v-if="notice" class="toast" role="status">{{notice}}</div>
@@ -67,7 +71,7 @@ const { profile, name, shelf, gallery, visiting, ready, saved, busy, notice, tem
         </svg>
         <div class="palette paper">
           <button v-for="g in glazes.filter(g => profile.owned.includes(g.id))" :key="g.id" :aria-pressed="g.id === color" @click="color = g.id">
-            <i :style="{backgroundColor:g.color}"></i>{{ g.name }}
+            <i class="chip" :style="{backgroundColor:g.color}"></i>{{ g.name }}
           </button>
         </div>
         <div v-if="hint && !contact" class="guide" :style="{ top: Math.max(100, anchor - 150) + 'px' }">
