@@ -5,6 +5,7 @@ import { Studio, type Point, type View } from '../studio/studio'
 import { History } from './history'
 import { nextStage, progress } from './firing'
 
+import { usePainter } from './painter'
 import { carve, sponge } from '../model/trim'
 import { newPiece, type Piece, type Stage, type TrimTool } from './piece'
 
@@ -20,6 +21,7 @@ export function useWorkshop() {
   const anchor = ref(340)
   const past = ref(false), future = ref(false)
   const work = shallowRef(newPiece())
+  const painter = usePainter(work)
   const dims = computed(() => dimensions(work.value.clay))
   let history = new History(work.value)
   let studio: Studio
@@ -44,6 +46,7 @@ export function useWorkshop() {
       history = new History(work.value)
       past.value = future.value = false
     }
+    studio.clay.material.uniforms.painted.value = ['glaze','kiln','reveal','admire'].includes(next) ? 1 : 0
     studio.clay.material.uniforms.dry.value = ['throw','trim','bisque'].includes(next) ? 0 : 1
     studio.invalidate()
   }
@@ -72,9 +75,18 @@ export function useWorkshop() {
     studio.display(preview.clay)
   }
 
+  function draw(layer?: Uint8Array) {
+    if (!layer) return
+    preview = { ...work.value, layer }
+    studio.glaze.setLayer(layer)
+    studio.invalidate()
+    changed = true
+  }
+
   function show(piece: Piece) {
     work.value = preview = piece
     studio.display(piece.clay)
+    studio.glaze.setLayer(piece.layer)
     studio.fitClay(piece.clay)
     past.value = history.canUndo
     future.value = history.canRedo
@@ -122,9 +134,13 @@ export function useWorkshop() {
     controls = new Controls(studio, {
       clay: () => work.value.clay,
       start(p) {
-        if (!['throw','trim'].includes(stage.value)) return false
+        if (!['throw','trim','glaze'].includes(stage.value)) return false
         contact.value = p
         changed = limited.value = false
+        if (stage.value === 'glaze') {
+          painter.begin(studio, p)
+          draw(painter.draw(studio, p, p))
+        }
         if (stage.value === 'trim') {
           lastAt = p.at
           if (trimTool.value === 'knife') {
@@ -138,6 +154,10 @@ export function useWorkshop() {
       },
       move(grip, p) {
         contact.value = p
+        if (stage.value === 'glaze') {
+          draw(painter.draw(studio, grip, p))
+          return
+        }
         if (stage.value === 'trim') {
           if (!knife) trim(grip, p)
           return
@@ -157,6 +177,7 @@ export function useWorkshop() {
         studio.display(preview.clay)
       },
       end() {
+        painter.end()
         knife = undefined
         if (changed) {
           history.commit(preview)
@@ -167,6 +188,7 @@ export function useWorkshop() {
       },
     })
     studio.onFrame = (_, dt) => {
+      if (stage.value === 'glaze') draw(painter.tick(studio))
       if (stage.value === 'bisque' || stage.value === 'kiln') {
         elapsed += dt
         heat.value = progress(stage.value, elapsed)
@@ -193,6 +215,6 @@ export function useWorkshop() {
     studio?.dispose()
   })
 
-  return { heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+  return { ...painter, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

@@ -38,7 +38,8 @@ void main() {
 }`
 
 const clayFragment = /* glsl */`
-uniform sampler2D grain;
+uniform sampler2D grain, glaze;
+uniform float painted, fired;
 uniform float height, dry;
 uniform vec3 eye;
 varying vec3 local, world, n;
@@ -82,13 +83,34 @@ void main() {
   vec3 gloss = vec3(1.,0.92,0.8) * (0.32*wet + 0.11*window + sky*0.048 + 0.29*pow(rim,4.) + fresnel*0.12);
   vec3 bisque = tint * vec3(0.78,0.85,0.88) + vec3(0.21,0.195,0.164) + 0.045 * grainy;
   vec3 clay = mix(tint + gloss, bisque + gloss * 0.12, dry);
+  if (painted > 0.5) {
+    float t = st.y * 0.5;
+    vec4 layer = texture2D(glaze, vec2(st.x, mix(t, 1.-t, step(0.5,info.x))));
+    vec3 pigment = layer.rgb / max(layer.a, 0.01);
+    vec3 powder = mix(pigment, vec3(0.83,0.77,0.66), 0.22);
+    vec3 hue = mix(powder, pigment, fired);
+    float thickness = 0.038*cloud + 0.008*bands + 0.015*grainy - info.y*0.7;
+    vec3 diffuse = hue * (vec3(0.56,0.51,0.48) + light*vec3(0.54,0.55,0.53) + thickness);
+    // A broad sky reflection and the sharper window seen in fired glaze.
+    vec3 clearNormal = normalize(mix(normalize(n),N,0.28));
+    vec3 refl = reflect(-eye,clearNormal);
+    float panes = smoothstep(0.01,0.06,abs(refl.z - 0.19))
+      * smoothstep(0.01,0.06,abs(refl.y - 0.45));
+    float rect = (1. - smoothstep(0.32,0.41,abs(refl.z - 0.19)))
+      * (1. - smoothstep(0.33,0.44,abs(refl.y - 0.45))) * step(0.,-refl.x);
+    float shine = pow(max(dot(clearNormal,normalize(sun+eye)),0.),120.);
+    vec3 reflection = vec3(1.,0.97,0.92) * (rect*(0.09+0.21*panes) + 0.27*shine
+      + fresnel*0.25 + 0.19*pow(rim,3.) + 0.06*sky);
+    vec3 coat = diffuse + mix(gloss*0.29, reflection, fired);
+    clay = mix(clay,coat,layer.a);
+  }
   gl_FragColor = vec4(clay * ao * shade, 1.);
 }`
 
 export class ClayMaterial extends ShaderMaterial {
   constructor(grain: DataTexture) {
     super({
-      uniforms: { dry: { value: 0 }, grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
+      uniforms: { glaze: { value: null }, painted: { value: 0 }, fired: { value: 0 }, dry: { value: 0 }, grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
       defines: {CLAY: 1}, vertexShader: objectVertex, fragmentShader: clayFragment,
     })
   }

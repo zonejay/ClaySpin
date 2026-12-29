@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { Waves, Brush, ArrowRight, ArrowLeft, Eraser, PenTool, Slice, ArrowDown, CircleDot, Hand, MousePointer2, Pause, Play, Redo2, RotateCcw, Scan, Undo2, X } from '@lucide/vue'
+import { glazes } from './model/glaze'
 import { useWorkshop } from './game/workshop'
 import './style.css'
 
-const { heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
+const { color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
 
@@ -22,13 +23,27 @@ const { heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, sp
       <div v-if="contact" class="contact" :style="{ top: contact.y+'px', left: contact.x+'px' }">
         <span v-if="limited">这里已经很薄了</span>
       </div>
+      <template v-if="stage === 'glaze'">
+        <svg v-if="paintTool === 'dip'" class="liquid" :style="{ top: liquid.top+'px', width: liquid.width+'px', height: liquid.depth + 5 + 'px' }">
+          <path :d="'M0 1 a' + liquid.width/2 + ' ' + liquid.depth + ' 0 0 0 ' + liquid.width + ' 0'" />
+        </svg>
+        <div class="palette paper">
+          <button v-for="g in glazes.slice(0,3)" :key="g.id" :aria-pressed="g.id === color" @click="color = g.id">
+            <i :style="{backgroundColor:g.color}"></i>{{ g.name }}
+          </button>
+        </div>
+        <div v-if="hint && !contact" class="guide" :style="{ top: Math.max(100, anchor - 150) + 'px' }">
+          <Waves :size="20"/>{{ paintTool === 'dip' ? '按住泥壁，向下拖动浸釉' : '沿器壁涂抹，停转可画细节' }}
+          <button aria-label="跳过引导" @click="hint=false"><X :size="16"/></button>
+        </div>
+      </template>
       <div class="views paper">
         <button @click="view('front')"><MousePointer2/>正视</button>
         <button @click="view('top')"><CircleDot/>俯视</button>
         <button @click="view('home')"><Scan/>回正</button>
       </div>
       <button class="spin paper" @click="toggleWheel"><Pause v-if="spinning"/><Play v-else/>{{ spinning ? '暂停转盘' : '启动转盘' }}</button>
-      <div v-if="stage === 'throw' || stage === 'trim'" class="dock">
+      <div v-if="['throw','trim','glaze'].includes(stage)" class="dock">
         <div class="tools paper">
           <span v-if="stage === 'throw'" class="held"><Hand/>手塑</span>
           <template v-if="stage === 'trim'">
@@ -36,6 +51,11 @@ const { heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, sp
             <button :class="{held: trimTool === 'sponge'}" @click="trimTool = 'sponge'"><Eraser/>海绵</button>
             <button :class="{held: trimTool === 'knife'}" @click="trimTool = 'knife'"><PenTool/>刻刀</button>
             <button :disabled="work.cut" @click="cut"><Slice/>{{ work.cut ? '已切底' : '切底' }}</button>
+          </template>
+          <template v-if="stage === 'glaze'">
+            <button :class="{held: paintTool === 'dip'}" @click="paintTool = 'dip'"><Waves/>浸釉</button>
+            <button :class="{held: paintTool === 'brush'}" @click="paintTool = 'brush'"><Brush/>笔刷</button>
+            <button :class="{held: paintTool === 'erase'}" @click="paintTool = 'erase'"><Eraser/>擦除</button>
           </template>
           <div class="divider"></div>
           <button :disabled="!past" @click="undo" title="撤销 (Ctrl+Z)"><Undo2/>撤销</button>

@@ -12,7 +12,7 @@ export type Pigment = typeof glazes[number]['id']
 export type PaintTool = 'dip' | 'brush' | 'erase'
 export const WIDTH = 512
 export const ROWS = 192
-export const blank = () => new Uint8Array(WIDTH * ROWS * 2)
+export const blank = (): Uint8Array => new Uint8Array(WIDTH * ROWS * 2)
 export const foot = (height: number) => clamp(0.48 / height, 0.038, 0.16)
 export interface PaintPoint { u: number; t: number; inside: boolean }
 

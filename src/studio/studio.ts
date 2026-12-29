@@ -1,3 +1,4 @@
+import { GlazeMap } from './paint'
 import { TrimEffects } from './effects'
 import {
   DirectionalLight, HemisphereLight, InstancedMesh, Mesh, OrthographicCamera, Raycaster, Scene, Vector2,
@@ -15,6 +16,7 @@ const PITCH = 0.397
 export class Studio {
   readonly renderer: WebGLRenderer
   readonly scene = new Scene()
+  readonly glaze = new GlazeMap()
   readonly effects = new TrimEffects(this.scene)
   readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 250)
   readonly grain = grainField()
@@ -50,6 +52,7 @@ export class Studio {
     bounce.position.set(3, 4, -7)
     this.scene.add(new HemisphereLight(0xfff6e9, 0xbb8263, 1.38), key, bounce)
     this.bench.wheel.add(this.clay)
+    this.clay.material.uniforms.glaze.value = this.glaze
     this.display(initial)
     this.fitClay(initial, true)
     this.resize = new ResizeObserver(() => this.layout())
@@ -176,6 +179,7 @@ export class Studio {
       }
     })
     this.grain.dispose()
+    this.glaze.dispose()
     this.bench.oak.dispose()
     this.renderer.dispose()
   }
