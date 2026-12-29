@@ -45,6 +45,16 @@ export class Controls {
   ) {
     const canvas = studio.canvas
     const options = { signal: this.abort.signal }
+    // The wheel owns its touch gestures through Pointer Events. Stop the
+    // browser treating a fast release as a fling and swallowing the next
+    // tap on a toolbar button. No blocking listener on touchmove.
+    canvas.addEventListener(
+      'touchstart',
+      (event) => {
+        if (event.cancelable) event.preventDefault()
+      },
+      { ...options, passive: false },
+    )
     canvas.addEventListener('pointerdown', this.down, options)
     canvas.addEventListener('pointermove', this.move, options)
     canvas.addEventListener('pointerup', this.up, options)
