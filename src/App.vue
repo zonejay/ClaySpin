@@ -18,7 +18,7 @@ import { useWorkshop } from './game/workshop'
 import './style.css'
 
 const cabinet = ref(false)
-const { choosingClay, changeClay, runGlaze, decorated, canDecorate, toggleDecoration, touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
+const { pinned, pin, choosingClay, changeClay, runGlaze, decorated, canDecorate, toggleDecoration, touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
   leaveArt, duplicate, collect, download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
@@ -43,7 +43,7 @@ const { choosingClay, changeClay, runGlaze, decorated, canDecorate, toggleDecora
         <button class="paper shelf" aria-label="作品架" @click="shelf = true"><LibraryBig :size="20"/><span>作品架</span></button>
       </nav>
       <GlazeCabinet v-if="cabinet" :profile="profile" :busy="busy" @close="cabinet=false" @buy="buy"/>
-      <Shelf v-if="shelf" :gallery="gallery" @close="shelf=false" @open="openArt"/>
+      <Shelf v-if="shelf" :gallery="gallery" :pinned="pinned" @pin="pin" @close="shelf=false" @open="openArt"/>
       <span v-if="temporary" class="temporary">仅本页保存</span>
       <div v-if="notice" class="toast" role="status">{{notice}}</div>
       <Outline v-if="showOutline && order" :projection="projection" :order="order"/>

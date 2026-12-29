@@ -24,7 +24,7 @@ varying vec3 local, world, n;
 varying vec2 st;
 #ifdef CLAY
 attribute vec3 surface;
-varying vec3 info;
+varying vec3 info, axis;
 #endif
 void main() {
   local = position;
@@ -33,6 +33,7 @@ void main() {
   st = uv;
   #ifdef CLAY
   info = surface;
+  axis = mat3(modelMatrix)*vec3(position.x,0.,position.z);
   #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(world,1.);
 }`
@@ -44,7 +45,7 @@ uniform float height, dry, body;
 uniform vec3 eye;
 varying vec3 local, world, n;
 varying vec2 st;
-varying vec3 info;
+varying vec3 info, axis;
 
 void main() {
   float r = length(local.xz);
@@ -61,7 +62,7 @@ void main() {
   float marks = 1. - 0.92*info.z;
   ridge *= marks * (1.-0.52*dry);
   vec3 N = normalize(n);
-  vec3 radial = vec3(world.x, 0., world.z) / max(r, 0.01);
+  vec3 radial = axis / max(length(axis), 0.01);
   vec3 tangent = normalize(vec3(0.,1.,0.) - radial * N.y + 0.001);
   N = normalize(N + (fine.rgb-0.5)*(0.056 + 0.084 * marks) + (medium.rgb-0.5)*0.037 + ridge*tangent);
   vec3 sun = normalize(vec3(-0.85, 0.86, 0.32));

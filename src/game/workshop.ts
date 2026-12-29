@@ -67,6 +67,16 @@ export function useWorkshop() {
   const collection = useCollection()
   const name = ref('')
   const shelf = ref(false)
+  const pinned = ref('')
+  function pin(id: string) {
+    pinned.value = pinned.value === id ? '' : id
+    try { localStorage.setItem('clayspin:display',pinned.value) }
+    catch { collection.toast('工作台布置仅在本页保留。') }
+  }
+  watch([pinned,collection.gallery], () => {
+    studio.replica.place(collection.gallery.value.find(a => a.piece.id === pinned.value)?.piece)
+    studio.invalidate()
+  })
   const visiting = ref(false)
   const ready = ref(false)
   const saved = computed(() => collection.gallery.value.find(a => a.piece.id === work.value.id))
@@ -417,6 +427,8 @@ export function useWorkshop() {
     try {
       init()
       const draft = await collection.load()
+      try { pinned.value = localStorage.getItem('clayspin:display') ?? '' }
+      catch { /* The shelf also works without persistent preferences. */ }
       if (!canvas.value) { collection.close(); return }
       if (draft) restore(draft)
       ready.value = true
@@ -433,7 +445,7 @@ export function useWorkshop() {
     collection.close()
   })
 
-  return { choosingClay, changeClay, decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
+  return { pinned, pin, choosingClay, changeClay, decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
     runGlaze, download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

@@ -1,3 +1,4 @@
+import { Display } from './display'
 import { StillLife } from './stillLife'
 import type { OrderId } from '../game/orders'
 import { GlazeMap } from './paint'
@@ -26,6 +27,7 @@ export class Studio {
   readonly grain = grainField()
   readonly bench = makeBench(this.scene, this.grain)
   readonly clay = new Mesh(new VesselGeometry(innerWidth < 650 ? 96 : 144), new ClayMaterial(this.grain))
+  readonly replica = new Display(this.grain,this.clay.material)
   private ray = new Raycaster()
   private pointer = new Vector2()
   private center = 2.2
@@ -59,6 +61,7 @@ export class Studio {
     bounce.position.set(3, 4, -7)
     this.scene.add(new HemisphereLight(0xfff6e9, 0xbb8263, 1.38), key, bounce)
     this.bench.wheel.add(this.clay,this.decoration)
+    this.bench.props.add(this.replica)
     this.clay.material.uniforms.glaze.value = this.glaze
     this.display(initial)
     this.fitClay(initial, true)
@@ -230,6 +233,7 @@ export class Studio {
     })
     this.grain.dispose()
     this.glaze.dispose()
+    this.replica.dispose()
     this.bench.oak.dispose()
     this.renderer.dispose()
   }
