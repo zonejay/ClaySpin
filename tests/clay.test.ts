@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { displacement } from '../src/studio/controls'
+import { clayFor } from '../src/game/orders'
 import { bottom, FLOOR, inner, lump, MIN_WALL, N, press, shape, volume, type Clay } from '../src/model/clay'
 
 function check(c: Clay) {
@@ -59,8 +61,6 @@ describe('泥量与壁厚', () => {
   })
 })
 
-import { displacement } from '../src/studio/controls'
-
 it('左右手势镜像且脱离轮廓后仍以初始抓取点为准', () => {
   const start = { x: 400, y: 300, at: 0.6, side: 1, scale: 40, pitch: 0.35, touch: false }
   const a = displacement(start, { x: 340, y: 200 })
@@ -110,3 +110,36 @@ it('俯视时在任意方位向外拖都扩口，不意外提拉', () => {
   expect(displacement(start, { x: 300, y: 200 })).toEqual({ radial: 1, vertical: 0, at: 1 })
   expect(displacement({ ...start, y: 480 }, { x: 300, y: 520 })).toEqual({ radial: 1, vertical: 0, at: 1 })
 })
+
+it('对四种起始泥量分别连续塑形 400 次，截面体积、内腔与底厚仍在安全范围', () => {
+  // Keep exactly the same displacement sequence on each run.
+  let seed = 1356802
+  const random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  for (const id of ['cup', 'vase', 'bowl', 'free'] as const) {
+    let c = press(clayFor(id), 1)
+    let maxDrift = 0
+    let minWall = Infinity
+    let minBore = Infinity
+    let minBottom = Infinity
+    for (let i = 0; i < 400; i++) {
+      c = shape(c, {
+        at: random(),
+        radial: 2.1 * (random() - 0.5),
+        vertical: 2.3 * (random() - 0.475),
+      }).clay
+      maxDrift = Math.max(maxDrift, Math.abs(volume(c) / c.mass - 1))
+      minBottom = Math.min(minBottom, bottom(c))
+      for (let j = 0; j <= N; j++) {
+        minWall = Math.min(minWall, c.wall[j] - c.grooves[j])
+        minBore = Math.min(minBore, c.radius[j] - c.wall[j])
+      }
+    }
+    expect(maxDrift, id).toBeLessThan(0.002)
+    expect(minWall, id).toBeGreaterThanOrEqual(MIN_WALL - 1e-9)
+    expect(minBore, id).toBeGreaterThan(0)
+    expect(minBottom, id).toBeGreaterThanOrEqual(FLOOR - 1e-9)
+  }
+}, 15000)
