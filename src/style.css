@@ -1094,7 +1094,11 @@ nav .icon {
   .guide {
     font-size: 12px;
     gap: 5px;
-    top: clamp(53px, calc(50vh - 136px), 95px) !important;
+    /* The step tracker is hidden here. Use its row instead of covering a tall rim. */
+    top: 8px !important;
+    left: calc(50% - 52px);
+    max-width: calc(100vw - 312px - 2 * var(--edge));
+    white-space: normal;
   }
   .views {
     display: block;
@@ -1204,6 +1208,16 @@ nav .icon {
   .result .reward {
     font-size: 11px;
     margin: 3px 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 660px) {
+  .guide {
+    font-size: 11px;
+    padding-left: 12px;
+    gap: 2px;
+  }
+  .guide > svg {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

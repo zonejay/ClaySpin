@@ -68,6 +68,12 @@ test('手机触屏自由创作，草稿恢复、双指操作、保存与下一�
   await expect(button('靛蓝')).toHaveAttribute('aria-pressed', 'true')
   await expect(button('撤销')).toBeEnabled()
   await page.waitForTimeout(650)
+  const guide = (await page.locator('.guide').boundingBox())!
+  const logo = (await page.locator('header').boundingBox())!
+  const toolbar = (await page.locator('nav').boundingBox())!
+  expect(guide.y + guide.height).toBeLessThanOrEqual(56)
+  expect(guide.x).toBeGreaterThan(logo.x + logo.width)
+  expect(guide.x + guide.width).toBeLessThan(toolbar.x)
   await shot('landscape')
   await page.setViewportSize({ width: 390, height: 844 })
   await expectCentered('.palette')
