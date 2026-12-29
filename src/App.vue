@@ -7,6 +7,8 @@ import Help from './components/Help.vue'
 import Shelf from './components/Shelf.vue'
 import Finish from './components/Finish.vue'
 import Silhouette from './components/Silhouette.vue'
+import Materials from './components/Materials.vue'
+import { materials } from './game/materials'
 import Modal from './components/Modal.vue'
 import Orders from './components/Orders.vue'
 import Outline from './components/Outline.vue'
@@ -16,7 +18,7 @@ import { useWorkshop } from './game/workshop'
 import './style.css'
 
 const cabinet = ref(false)
-const { runGlaze, decorated, canDecorate, toggleDecoration, touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
+const { choosingClay, changeClay, runGlaze, decorated, canDecorate, toggleDecoration, touching, caption, message, helping, guide, audible, toggleAudio, buy, profile, name, shelf, gallery, visiting, ready, saved, busy, notice, temporary, openArt,
   leaveArt, duplicate, collect, download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, restart, color, paintTool, liquid, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
   toggleWheel, view, undo, redo, reset } = useWorkshop()
 </script>
@@ -60,6 +62,7 @@ const { runGlaze, decorated, canDecorate, toggleDecoration, touching, caption, m
           </div>
         </template>
       </aside>
+      <Materials v-if="choosingClay" :body="work.body" @close="choosingClay=false" @change="changeClay"/>
       <Orders v-if="choosing" :current="work.orderId" @close="choosing=false" @select="choose"/>
       <Modal v-if="pending" title="换一团新泥？" @close="pending=undefined">
         <p>切换后将放下这件尚未保存的作品，作品架里的收藏会保留。</p>
@@ -95,7 +98,9 @@ const { runGlaze, decorated, canDecorate, toggleDecoration, touching, caption, m
       <button v-if="stage !== 'kiln' && stage !== 'reveal'" class="spin paper" @click="toggleWheel"><Pause v-if="spinning"/><Play v-else/>{{ spinning ? '暂停转盘' : '启动转盘' }}</button>
       <div v-if="['throw','trim','glaze'].includes(stage)" class="dock">
         <div class="tools paper">
-          <span v-if="stage === 'throw'" class="held"><Hand/>手塑</span>
+          <button v-if="stage === 'throw'" class="held body-choice" aria-label="选择泥料" title="选择泥料" @click="choosingClay=true">
+            <Hand/><span>{{materials[work.body]?.name ?? '红陶泥'}}<ChevronDown :size="12"/></span>
+          </button>
           <template v-if="stage === 'trim'">
             <button @click="enter('throw')"><ArrowLeft/>拉坯</button>
             <button :class="{held: trimTool === 'sponge'}" @click="trimTool = 'sponge'"><Eraser/>海绵</button>

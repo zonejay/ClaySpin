@@ -2,6 +2,7 @@ import { computed, watch, useTemplateRef, onMounted, onUnmounted, ref, shallowRe
 import { dimensions, clamp, press, shape, sample } from '../model/clay'
 import { Controls, displacement, type Contact } from '../studio/controls'
 import { Studio, type Point, type Projection, type View } from '../studio/studio'
+import type { Body } from './materials'
 import { History } from './history'
 import { nextStage, progress, temperature } from './firing'
 
@@ -44,6 +45,14 @@ export function useWorkshop() {
   const anchor = ref(340)
   const past = ref(false), future = ref(false)
   const work = shallowRef(newPiece())
+  const choosingClay = ref(false)
+  function changeClay(body: Body) {
+    choosingClay.value = false
+    if (body === work.value.body) return
+    controls.clear()
+    history.commit({ ...work.value, body })
+    show(history.current)
+  }
   const order = computed(() => findOrder(work.value.orderId))
   const sound = new WorkshopSound()
   const audible = ref(sound.enabled)
@@ -106,7 +115,7 @@ export function useWorkshop() {
     previous = undefined
     visiting.value = false
     restart('free')
-    history = new History({ ...history.current, clay: piece.clay, layer: piece.layer.slice() })
+    history = new History({ ...history.current, clay: piece.clay, body: piece.body, layer: piece.layer.slice() })
     show(history.current)
     collection.toast('已复制为自由新作，可以继续拉坯。')
   }
@@ -260,6 +269,7 @@ export function useWorkshop() {
   function show(piece: Piece) {
     work.value = preview = piece
     measure(piece)
+    studio.clay.material.uniforms.body.value = piece.body ?? 0
     studio.display(piece.clay)
     studio.glaze.setLayer(piece.layer)
     fit()
@@ -277,7 +287,7 @@ export function useWorkshop() {
   function reset() {
     controls.clear()
     enter('throw')
-    history.commit(newPiece(work.value.orderId))
+    history.commit({ ...newPiece(work.value.orderId), body:work.value.body })
     show(history.current)
     view('home')
   }
@@ -423,7 +433,7 @@ export function useWorkshop() {
     collection.close()
   })
 
-  return { decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
+  return { choosingClay, changeClay, decorated, canDecorate, toggleDecoration, guide, touching, caption, message, helping, audible, toggleAudio, ...collection, name, shelf, visiting, ready, saved, title, openArt, leaveArt, duplicate, collect,
     runGlaze, download, model, nextOrder, advice, result, order, choosing, pending, choose, outline, showOutline, measures, projection, ...painter, restart, heat, skip, stage, enter, cut, trimTool, failed, work, dims, contact, spinning, limited, past, future, anchor, hint,
     toggleWheel, view, undo, redo, reset }
 }

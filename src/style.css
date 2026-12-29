@@ -222,3 +222,8 @@ nav .icon { width: 46px; padding: 0; }
   .palette button { width: clamp(44px,12.3vw,56px); }
   .glaze .palette { padding: 3px; gap: 1px; max-width: 100%; }
 }
+.body-choice span { display: flex; align-items: center; gap: 2px; }
+@media(max-width:760px) {
+  .tools .body-choice { width: 54px; }
+  .body-choice span svg { width: 12px; height: 12px; }
+}

@@ -40,7 +40,7 @@ void main() {
 const clayFragment = /* glsl */`
 uniform sampler2D grain, glaze;
 uniform float painted, fired, glow;
-uniform float height, dry;
+uniform float height, dry, body;
 uniform vec3 eye;
 varying vec3 local, world, n;
 varying vec2 st;
@@ -82,6 +82,18 @@ void main() {
   float rim = max(dot(N,normalize(vec3(0.55,0.37,-0.84))),0.);
   vec3 gloss = vec3(1.,0.92,0.8) * (0.32*wet + 0.11*window + sky*0.048 + 0.29*pow(rim,4.) + fresnel*0.12);
   vec3 bisque = tint * vec3(0.78,0.85,0.88) + vec3(0.21,0.195,0.164) + 0.045 * grainy;
+  if (body > 1.5) {
+    float flecks = 0.07 * smoothstep(0.74,0.95,medium.a) + 0.05*grainy;
+    tint = tint * vec3(0.61,0.64,0.79) + flecks;
+    bisque = bisque * vec3(0.57,0.51,0.53) + flecks;
+    gloss *= 0.64;
+  } else if (body > 0.5) {
+    vec3 porcelain = mix(vec3(0.54,0.46,0.36), vec3(0.98,0.912,0.78),light);
+    porcelain += 0.036*grainy + 0.025*cloud + 0.012*bands*marks - 0.85*info.y;
+    tint = porcelain;
+    bisque = porcelain * 0.81 + vec3(0.19,0.195,0.211);
+    gloss *= 0.68;
+  }
   vec3 clay = mix(tint + gloss, bisque + gloss * 0.12, dry);
   if (painted > 0.5) {
     float t = st.y * 0.5;
@@ -115,7 +127,7 @@ void main() {
 export class ClayMaterial extends ShaderMaterial {
   constructor(grain: DataTexture) {
     super({
-      uniforms: { glow: { value: -1 }, glaze: { value: null }, painted: { value: 0 }, fired: { value: 0 }, dry: { value: 0 }, grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
+      uniforms: { body: {value:0}, glow: { value: -1 }, glaze: { value: null }, painted: { value: 0 }, fired: { value: 0 }, dry: { value: 0 }, grain: {value: grain}, eye: {value: new Vector3()}, height: {value: 1} },
       defines: {CLAY: 1}, vertexShader: objectVertex, fragmentShader: clayFragment,
     })
   }
