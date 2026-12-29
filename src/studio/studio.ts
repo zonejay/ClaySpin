@@ -34,6 +34,7 @@ export class Studio {
   private width = 1
   private height = 1
   private focus = 2.2
+  private subjectHeight = 4
   private fit = 20.6
   private minWidth = 13.8
   private slow = false
@@ -89,6 +90,7 @@ export class Studio {
 
   fitClay(c: Clay, instant = false, targetHeight = 0, targetWidth = 0) {
     const height = Math.max(c.height, targetHeight)
+    this.subjectHeight = height
     this.focus = height * 0.5
     this.minWidth = Math.max(13.8, targetWidth * 1.24, Math.max(...c.radius) * 2.65)
     this.fit = Math.max(20.6, height * 1.75)
@@ -96,12 +98,19 @@ export class Studio {
     this.dirty = true
   }
 
+  private get framing() {
+    const narrow = this.width <= 760 && this.width < this.height
+    const gap = Math.min(438, this.height * 0.64)
+    return Math.max(this.fit, this.minWidth * this.height / this.width,
+      narrow ? (this.subjectHeight + 2.9) * this.height / (this.height - gap) : 0)
+  }
+
   private layout() {
     this.width = Math.max(1, this.canvas.clientWidth)
     this.height = Math.max(1, this.canvas.clientHeight)
     this.nativeRatio = Math.min(devicePixelRatio, this.width < 650 ? 1.6 : 1.8)
     this.renderer.setPixelRatio(this.nativeRatio)
-    this.span = Math.max(this.fit, this.minWidth * this.height / this.width)
+    this.span = this.framing
     this.renderer.setSize(this.width, this.height, false)
     this.updateCamera()
   }
@@ -164,7 +173,7 @@ export class Studio {
       this.dirty = true
     }
     this.last = time
-    const desired = Math.max(this.fit, this.minWidth * this.height / this.width)
+    const desired = this.framing
     if (!this.frozen && (Math.abs(this.center - this.focus) > 0.001 || Math.abs(this.span - desired) > 0.001)) {
       const t = 1 - Math.exp(-dt * 9)
       this.span = mix(this.span, desired, t)

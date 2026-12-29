@@ -139,3 +139,75 @@ button.paper:hover { background-color: #fffdf8; color: var(--rust); }
 .temporary { position: absolute; left: var(--edge); top: 74px; color: #8b331f; font-size: 12px; }
 .toast { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); border-radius: 20px; background: #294d42f5; color: #fff7e5; padding: 11px 20px; z-index: 4; font-size: 14px; text-align: center; width: max-content; max-width: 92vw; pointer-events: none; }
 nav .icon { width: 46px; padding: 0; }
+
+/* Keep the view controls clear of the palette and the editable surface. */
+@media (max-width: 1000px) {
+  .ticket { width: 196px; }
+  .readout { bottom: calc(var(--safe) + 94px); }
+  .glaze .palette { bottom: calc(var(--safe) + 82px); }
+}
+@media (max-width: 760px) {
+  :root { --edge: 12px; --safe: max(12px,env(safe-area-inset-bottom)); --top: max(12px,env(safe-area-inset-top)); }
+  header { top: calc(var(--top) + 5px); font-size: 24px; gap: 7px; letter-spacing: .04em; }
+  header img { width: 34px; }
+  nav { top: var(--top); gap: 6px; }
+  nav .paper { padding: 0 10px; font-size: 13px; height: 44px; }
+  nav .icon, nav .shelf { width: 44px; padding: 0; }
+  .shelf span { display: none; }
+  .ticket:not(.result) { display: flex; left: 50%; translate: -50% 0; width: max-content; max-width: 96vw; gap: 9px; align-items: center; padding: 4px 10px; top: calc(var(--top) + 58px); border-radius: 18px; }
+  .change { width: auto; gap: 4px; }
+  .change b { white-space: nowrap; font-size: 15px; }
+  .change .silhouette { width: 34px; height: 34px; }
+  .change small, .ticket:not(.result) p { display: none; }
+  .sample { padding: 0 0 0 10px; border: none; border-left: 1px dashed #af8b6a73; gap: 5px; font-size: 12px; white-space: nowrap; }
+  .sample button { margin-left: 5px; white-space: nowrap; padding: 0 6px; }
+  .views { display: flex; top: auto; bottom: calc(var(--safe) + 76px); transform: none; padding: 0 4px; border-radius: 16px; }
+  .views button { width: 45px; height: 46px; font-size: 10px; gap: 0; }
+  .views svg { width: 18px; }
+  .spin { bottom: calc(var(--safe) + 77px); padding: 0 12px; }
+  .readout, .glaze .palette { top: auto; bottom: calc(var(--safe) + 136px); left: 50%; translate: -50% 0; transform: none; max-width: calc(100vw - 24px); width: max-content; }
+  .readout { text-align: center; padding: 6px 12px; font-size: 12px; }
+  .readout small { font-size: 11px; padding-top: 1px; }
+  .glaze .palette { gap: 3px; padding: 4px; }
+  .palette button { width: clamp(44px,14vw,58px); padding: 4px; gap: 2px; font-size: 11px; }
+  .chip { width: 26px; height: 26px; }
+  .dock { max-width: calc(100% - 12px); }
+  .tools { padding: 3px; }
+  .tools button, .held { width: 44px; font-size: 12px; border-radius: 12px; }
+  .divider { margin: 0 3px; }
+  .dock .primary { min-height: 56px; padding: 0 12px; }
+  .result { top: calc(var(--top) + 57px); padding: 10px 14px; width: calc(100vw - 24px); display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 3px; align-items: center; }
+  .result strong, .result h2 { font-size: 17px; margin: 0; line-height: 1.4; }
+  .result input { font-size: 16px; padding: 3px; }
+  .result .parts { margin: 0; font-size: 13px; }
+  .result .reward { grid-column: 2; grid-row: 2; font-size: 11px; }
+  .result p { grid-column: 1/-1; margin: 0; font-size: 12px; }
+  .toast { top: 205px; }
+  .temporary { top: calc(var(--top) + 110px); }
+}
+@media(max-width: 390px) {
+  .trim .primary svg { display: none; }
+  .trim .primary { padding: 0 10px; }
+  .dock { gap: 5px; }
+  .trim .divider { display: none; }
+}
+@media(max-width: 345px) {
+  header { font-size: 21px; gap: 3px; }
+  nav { gap: 3px; }
+  nav .paper { padding: 0 6px; }
+  .trim .tools button { width: 44px; }
+  .trim .dock { flex-wrap: wrap; justify-content: center; }
+  .trim .dock .primary { order: -1; min-height: 44px; }
+  .trim .views, .trim .spin { margin-bottom: 46px; }
+  .trim .readout { margin-bottom: 46px; }
+  .trim .readout small { display: none; }
+  .glaze .dock .primary svg { display: none; }
+  .spin { font-size: 12px; padding: 0 7px; }
+}
+@media(max-height: 670px) and (max-width:760px) {
+  .glaze .palette, .readout { bottom: calc(var(--safe) + 124px); }
+  .readout small { display: none; }
+  .palette .chip { width: 21px; height: 21px; }
+  .views,.spin { bottom: calc(var(--safe) + 67px); }
+  .guide { font-size: 12px; }
+}
