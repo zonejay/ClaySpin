@@ -59,3 +59,19 @@ it('左右手势镜像且脱离轮廓后仍以初始抓取点为准', () => {
   expect(a.radial).toBeLessThan(0)
   expect(a.vertical).toBeGreaterThan(2)
 })
+
+it('连续拢颈时过渡平滑，压低和重复操作不产生明显泥量漂移', () => {
+  let c = press(lump(5.8,5.1),1)
+  for (const [at,radial,vertical] of [[0.73,0,12.58],[0.87,-2.3,0],[1,-1.42,0],[0.34,1,0],[0.04,-0.85,0]]) {
+    c = shape(c,{at,radial,vertical}).clay
+    check(c)
+  }
+  expect(c.radius[Math.round(N*0.82)]).toBeLessThan(3.2)
+  expect(c.radius[Math.round(N*0.95)]).toBeLessThan(c.radius[N])
+  let largest = 0
+  for (let i=0;i<90;i++) {
+    c = shape(c,{at:(i*0.438)%1,radial:Math.sin(i*2.7)*0.38,vertical:Math.cos(i*1.3)*0.36}).clay
+    largest = Math.max(largest,Math.abs(volume(c)/c.mass-1))
+  }
+  expect(largest).toBeLessThan(0.002)
+})

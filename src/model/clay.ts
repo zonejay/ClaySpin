@@ -30,6 +30,12 @@ export function bottom(c: Clay) {
   return mix(c.height, FLOOR, c.opening)
 }
 
+// Convert physical height to the height samples used between the two bevels.
+export function boreAt(c: Clay, y: number) {
+  const lip = Math.min(0.22, c.wall[N] * 0.46)
+  return inner(c, (y - 0.12) / (c.height - lip - 0.12))
+}
+
 export function inner(c: Clay, t: number) {
   return Math.max(0.1, sample(c.radius, t) - sample(c.wall, t)) * c.opening ** 0.4
 }
@@ -119,7 +125,7 @@ export interface Grab {
 export function shape(start: Clay, grab: Grab) {
   if (start.opening < 1) return { clay: copyClay(start), limited: false }
   const at = clamp(grab.at)
-  const reach = clamp(4.5 / start.height, 0.24, 0.54)
+  const reach = clamp(4.5 / start.height, 0.315, 0.54)
   const weights = new Float64Array(N + 1)
   let limited = false
 

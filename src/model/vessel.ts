@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three'
-import { bottom, inner, mix, N, sample, type Clay } from './clay'
+import { boreAt, bottom, inner, mix, N, sample, type Clay } from './clay'
 
 const BEVEL = 6
 const TOP = 10
@@ -91,11 +91,13 @@ export class VesselGeometry extends BufferGeometry {
     }
     for (let i = 1; i <= N; i++) {
       const y = mix(h - inside, floor + fillet, i / N)
-      this.add(inner(c, mix(1, floorT, i / N)), y)
+      this.add(boreAt(c, y), y)
     }
     for (let i = 1; i <= BEVEL; i++) {
       const a = i / BEVEL * Math.PI / 2
-      this.add(inner(c, floorT) - fillet * (1 - Math.cos(a)), floor + fillet * (1 - Math.sin(a)))
+      const y = floor + fillet * (1 - Math.sin(a))
+      const r = boreAt(c,y)
+      this.add(r - Math.min(fillet, r*0.76) * (1 - Math.cos(a)), y)
     }
   }
 

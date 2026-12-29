@@ -2,7 +2,7 @@ import {
   CatmullRomCurve3, CircleGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial,
   ShaderMaterial, SphereGeometry, TubeGeometry, Vector3,
 } from 'three'
-import { FLOOR, inner, N, type Clay } from '../model/clay'
+import { boreAt, FLOOR, inner, N, type Clay } from '../model/clay'
 import type { OrderId } from '../game/orders'
 import { objectVertex } from './material'
 import { shadow } from './props'
@@ -57,11 +57,7 @@ function flower(parent: Group, c: Clay) {
 function tea(parent:Group,c:Clay) {
   const h = c.height
   const level = h - Math.min(0.84,h*0.17)
-  const fillet = Math.min(0.28,(h-FLOOR)*0.18, inner(c,FLOOR/h)*0.6)
-  const lip = Math.min(0.22,c.wall[N]*0.46)
-  const t0 = (FLOOR-0.12)/(h-lip-0.12)
-  const t = t0 + (1-t0)*(level-FLOOR-fillet)/(h-lip-FLOOR-fillet)
-  const radius = inner(c,t)
+  const radius = boreAt(c,level)
   if (radius < 1.2 || inner(c,1) < 0.72*radius || radius > 7.6) return
   const cup = new Mesh(new CircleGeometry(radius+0.028,144),new ShaderMaterial({
     vertexShader:objectVertex, side: DoubleSide,
