@@ -53,6 +53,7 @@ test('拖出茶盏、修坯、施釉、交付，重开原作并复制', async ({
   await click('入窑')
   await click('开窑')
   await page.getByLabel('作品名').fill('朝露')
+  await page.getByLabel('作品名').blur()
   await page.waitForTimeout(1000)
   await shot('fired')
   const download = page.waitForEvent('download')

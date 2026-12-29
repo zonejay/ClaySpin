@@ -46,14 +46,38 @@ test('锁定塑形、越界拖动、窗口失焦、恢复与暂停时只编辑�
   await click('暂停转盘')
   await click('笔刷')
   await click('靛蓝')
+  // Inspect the persisted texture without importing app code or seeding data.
+  const bluePixels = () => page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('clayspin')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    try {
+      return await new Promise<number>((resolve, reject) => {
+        const request = database.transaction('session').objectStore('session').get('draft')
+        request.onsuccess = () => {
+          const layer = request.result.piece.layer as Uint8Array
+          resolve(layer.filter(pixel => pixel === 3).length / layer.length)
+        }
+        request.onerror = () => reject(request.error)
+      })
+    } finally { database.close() }
+  })
   await motion(489,333,538,364)
   await page.mouse.up()
   await expect(button('撤销')).toBeEnabled()
+  await expect.poll(bluePixels).toBeGreaterThan(0)
+  const portion = await bluePixels()
+  expect(portion).toBeLessThan(0.05)
   await click('撤销')
   await expect(button('重做')).toBeEnabled()
+  await expect.poll(bluePixels).toBe(0)
   await click('重做')
+  await expect.poll(bluePixels).toBe(portion)
   await page.reload()
   await expect(button('入窑')).toBeVisible()
+  expect(await bluePixels()).toBe(portion)
   await click('帮助')
   await click('查看当前引导')
   await expect(button('跳过引导')).toBeVisible()
