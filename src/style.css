@@ -166,7 +166,7 @@ header img {
   position: absolute;
   left: 50%;
   top: -37px;
-  translate: -50% 0;
+  margin-left: -12px;
   stroke-width: 2.3;
   color: white;
   animation: push 1.7s infinite;
@@ -299,7 +299,7 @@ progress {
 .liquid {
   position: absolute;
   left: 50%;
-  translate: -50% 0;
+  transform: translateX(-50%);
   fill: none;
   stroke: ivory;
   stroke-dasharray: 6 6;
@@ -768,7 +768,7 @@ nav .icon {
   .ticket:not(.result) {
     display: flex;
     left: 50%;
-    translate: -50% 0;
+    transform: translateX(-50%);
     width: max-content;
     max-width: 96vw;
     gap: 9px;
@@ -832,8 +832,7 @@ nav .icon {
     top: auto;
     bottom: calc(var(--safe) + 136px);
     left: 50%;
-    translate: -50% 0;
-    transform: none;
+    transform: translateX(-50%);
     max-width: calc(100vw - 24px);
     width: max-content;
   }
@@ -969,6 +968,10 @@ nav .icon {
   .trim .readout small {
     display: none;
   }
+  .glaze .palette {
+    gap: 0;
+    padding: 2px;
+  }
   .glaze .dock .primary svg {
     display: none;
   }
@@ -1058,7 +1061,7 @@ nav .icon {
   }
   .ticket:not(.result) {
     left: var(--edge);
-    translate: none;
+    transform: none;
     top: 60px;
     display: block;
     width: 163px;
@@ -1151,7 +1154,7 @@ nav .icon {
   .readout {
     width: 163px;
     left: var(--edge);
-    translate: none;
+    transform: none;
     top: 166px;
     bottom: auto;
     padding: 8px 10px;
@@ -1165,7 +1168,6 @@ nav .icon {
     top: 121px;
     bottom: auto;
     transform: none;
-    translate: none;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 2px;
