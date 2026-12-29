@@ -45,7 +45,7 @@ const { decorated, canDecorate, toggleDecoration, touching, caption, message, he
       <span v-if="temporary" class="temporary">仅本页保存</span>
       <div v-if="notice" class="toast" role="status">{{notice}}</div>
       <Outline v-if="showOutline && order" :projection="projection" :order="order"/>
-      <header><img src="/seal.svg" alt="">泥间</header>
+      <header><img src="./assets/seal.svg" alt="">泥间</header>
       <aside v-if="!['kiln','reveal','bisque','admire'].includes(stage)" class="ticket paper">
         <button class="change" aria-label="切换委托" @click="choosing = true">
           <Silhouette v-if="order" :order="order"/><Sprout v-else/>

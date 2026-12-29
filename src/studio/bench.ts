@@ -1,3 +1,4 @@
+import oakTexture from '../assets/oak.webp'
 import { makeProps } from './props'
 import {
   Group, LatheGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping,
@@ -67,7 +68,7 @@ void main() {
 }`
 
 export function makeBench(scene: Scene, grain: DataTexture) {
-  const oak = new TextureLoader().load(import.meta.env.BASE_URL + 'oak.webp')
+  const oak = new TextureLoader().load(oakTexture)
   oak.wrapS = oak.wrapT = RepeatWrapping
   oak.anisotropy = 4
   const radius = { value: 3 }
